@@ -394,6 +394,9 @@ def main():
     for p in todo:
         if p["id"] not in found:
             state["miss"][p["id"]] = {"t": now, "r": "no-article-photo"}
+            old = index.pop(p["id"], None)
+            if old and (out / old["f"]).exists():
+                (out / old["f"]).unlink()
 
     attrib = attributions([f["file"] for f in found.values()]) if found else {}
     proc = Processor() if found else None
@@ -406,6 +409,7 @@ def main():
         a = attrib.get((f["file"] or "").replace(" ", "_"), {})
         if a.get("l") and not FREE_LICENCE.search(a["l"]):
             state["miss"][pid] = {"t": now, "r": f"licence:{a['l']}"}
+            index.pop(pid, None)
             reasons["licence"] = reasons.get("licence", 0) + 1
             continue
         try:
@@ -421,6 +425,10 @@ def main():
         reasons[why] = reasons.get(why, 0) + 1
         if im is None:
             state["miss"][pid] = {"t": now, "r": why}
+            # A cutout from an older pipeline version that no longer passes is dropped.
+            old = index.pop(pid, None)
+            if old and (out / old["f"]).exists():
+                (out / old["f"]).unlink()
         else:
             path = out / "p" / f"{pid}.webp"
             im.save(path, "WEBP", quality=82, method=6)
