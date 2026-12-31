@@ -11,6 +11,7 @@ import type { SeasonId } from "@/lib/data/types";
 import { useMobileNav, usePalette, useTheme } from "./Providers";
 import { Suspense } from "react";
 import { LiveStrip } from "./LiveStrip";
+import { Logo } from "./Logo";
 
 function useCrumbs(): { label: string; href?: string }[] {
   const pathname = usePathname() ?? "/";
@@ -95,6 +96,11 @@ export function Topbar() {
       <button className="-ml-1 rounded-md p-1 text-fg-3 hover:bg-hover md:hidden" onClick={() => nav.setOpen(true)} aria-label="Open menu">
         <Menu size={18} />
       </button>
+      <Link href="/" aria-label="Halfspace home" className="group -ml-1 shrink-0 md:hidden">
+        <span className="block transition-transform duration-500 ease-out group-active:scale-90 motion-safe:group-active:rotate-[72deg]">
+          <Logo size={22} />
+        </span>
+      </Link>
       <Suspense>
         <Breadcrumbs />
       </Suspense>

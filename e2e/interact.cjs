@@ -42,7 +42,7 @@ const ok = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'} $
     await p.click('a[aria-label="Next day"]');
     await p.waitForURL(/date=/, { timeout: 8000 });
     ok('day stepper moves a day', /date=\d{4}-\d{2}-\d{2}/.test(path()), path());
-    await p.click('a[aria-label="Halfspace home"]');
+    await p.locator('a[aria-label="Halfspace home"]:visible').first().click();
     await p.waitForTimeout(800);
     ok('logo returns to the home page', !/date=/.test(path()) && /\/dashboard\/?$|^\/$/.test(new URL(p.url()).pathname), path());
   });

@@ -100,8 +100,8 @@ function SidebarInner() {
   return (
     <div className="flex h-full flex-col">
       <Link href="/" aria-label="Halfspace home" title="Home" className="group flex h-12 items-center gap-2.5 px-4 outline-none">
-        <span className="transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
-          <Logo />
+        <span className="transition-transform duration-500 ease-out group-hover:scale-105 group-active:scale-95 motion-safe:group-hover:rotate-[72deg]">
+          <Logo size={24} />
         </span>
         <span className="text-sm font-semibold tracking-[-0.01em] transition-colors group-hover:text-fg">Halfspace</span>
       </Link>
