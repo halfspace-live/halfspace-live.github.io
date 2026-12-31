@@ -7,7 +7,7 @@ import { getAllLeagues } from "@/lib/data/repo";
 import { CURRENT_SEASON } from "@/lib/data/leagues";
 import { teamBySlug } from "@/lib/data/teams";
 
-const SITE_URL = process.env.SITE_URL || "https://prateekbharadwaj1998.github.io/dashboard";
+const SITE_URL = process.env.SITE_URL || "https://halfspace-live.github.io";
 const BASE = process.env.BASE_PATH ?? "";
 const DESCRIPTION = "Live football for everyone: real-time scores from 220+ competitions, the story of every match in plain words, line-ups, player ratings and free stream overlays.";
 

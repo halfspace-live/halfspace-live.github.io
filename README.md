@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://prateekbharadwaj1998.github.io/dashboard/"><b>Open the live site →</b></a>
+  <a href="https://halfspace-live.github.io/"><b>Open the live site →</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/prateekbharadwaj1998/dashboard/actions/workflows/pages.yml"><img alt="Build, test and deploy" src="https://github.com/prateekbharadwaj1998/dashboard/actions/workflows/pages.yml/badge.svg"></a>
+  <a href="https://github.com/halfspace-live/halfspace-live.github.io/actions/workflows/pages.yml"><img alt="Build, test and deploy" src="https://github.com/halfspace-live/halfspace-live.github.io/actions/workflows/pages.yml/badge.svg"></a>
 </p>
 
 ---
@@ -121,7 +121,7 @@ The Pages workflow runs `verify`, both builds and the e2e suite on every push an
 
 ## Deploy: GitHub Pages and a custom domain
 
-`.github/workflows/pages.yml` builds and deploys the site on every push to the default branch, and again **every hour**, so new results and live scores keep arriving without a commit. The runner has open internet access, so each build includes openfootball's latest data and the ESPN live overlay. The URL is shown on the workflow run and under *Deployments*: `https://<owner>.github.io/<repo>/`.
+`.github/workflows/pages.yml` builds and deploys the site on every push to the default branch, and again **every hour**, so new results and live scores keep arriving without a commit. The runner has open internet access, so each build includes openfootball's latest data and the ESPN live overlay. The URL is shown on the workflow run and under *Deployments*. A repository named `<owner>.github.io` is served from the root; this one lives in the free `halfspace-live` GitHub organization as `halfspace-live.github.io`, so the site is at **https://halfspace-live.github.io**. Any other name is served under `https://<owner>.github.io/<repo>/`. The workflow works out which case applies by itself.
 
 The same code runs in two modes:
 
