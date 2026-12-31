@@ -1,0 +1,89 @@
+name: Player photos (cutouts)
+
+# Builds uniform, studio-style player cutouts from free-licence Wikipedia /
+# Wikimedia Commons photos (see scripts/photos/build_cutouts.py). Incremental:
+# results are kept in the Actions cache and each run only processes new
+# players, within a time budget. The Pages workflow restores the latest
+# cutouts into the site at build time and is started when this finishes.
+
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+    inputs:
+      max_new:
+        description: "Most players to process this run"
+        default: "4000"
+      leagues:
+        description: "ESPN league slugs, comma-separated (empty = default set)"
+        default: ""
+      sheet:
+        description: "Print a contact sheet of new cutouts to the log"
+        type: boolean
+        default: true
+  push:
+    paths:
+      - "scripts/photos/**"
+      - ".github/workflows/player-photos.yml"
+
+permissions:
+  contents: read
+  actions: write # to start the Pages build when new cutouts are ready
+
+concurrency:
+  group: player-photos
+  cancel-in-progress: false
+
+jobs:
+  cutouts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: scripts/photos/requirements.txt
+
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libgl1 libglib2.0-0 > /dev/null
+          pip install -q -r scripts/photos/requirements.txt
+
+      - name: Segmentation model cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.u2net
+          key: u2net-human-seg-v1
+
+      - name: Restore previous cutouts
+        uses: actions/cache/restore@v4
+        with:
+          path: photos-out
+          key: player-cutouts-${{ github.run_id }}
+          restore-keys: player-cutouts-
+
+      - name: Build cutouts
+        env:
+          MAX_NEW: ${{ inputs.max_new || (github.event_name == 'push' && '150') || '4000' }}
+          LEAGUES: ${{ inputs.leagues }}
+          TIME_BUDGET_MIN: ${{ github.event_name == 'push' && '15' || '85' }}
+        run: |
+          python scripts/photos/build_cutouts.py --out photos-out \
+            ${{ (github.event_name == 'push' || inputs.sheet) && '--sheet' || '' }}
+          echo "cutouts on disk: $(ls photos-out/p | wc -l), $(du -sh photos-out | cut -f1)"
+
+      - name: Save cutouts
+        if: always() && hashFiles('photos-out/index.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: photos-out
+          key: player-cutouts-${{ github.run_id }}
+
+      - name: Rebuild the site with the new cutouts
+        if: success() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref "${{ github.ref_name }}"

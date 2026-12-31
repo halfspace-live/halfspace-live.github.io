@@ -56,6 +56,24 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Restore player cutouts
+        uses: actions/cache/restore@v4
+        with:
+          path: photos-out
+          key: player-cutouts-latest-${{ github.run_id }}
+          restore-keys: player-cutouts-
+
+      - name: Add player cutouts to the site
+        run: |
+          if [ -f photos-out/index.json ]; then
+            mkdir -p public/players
+            cp photos-out/index.json public/players/index.json
+            cp -r photos-out/p public/players/
+            echo "Cutouts: $(ls public/players/p | wc -l)"
+          else
+            echo "No cutouts yet (the Player photos workflow builds them)"
+          fi
+
       - name: Refresh competition catalogue (ESPN)
         run: npm run catalog
 

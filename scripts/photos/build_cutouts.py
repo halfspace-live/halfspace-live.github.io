@@ -1,0 +1,451 @@
+#!/usr/bin/env python3
+"""
+Player cutouts: turns freely licensed Wikipedia / Wikimedia Commons photos into
+uniform, studio-style headshots, so every player avatar on the site looks like
+part of one set.
+
+For each player in the configured leagues (ESPN rosters):
+  1. find their Wikipedia article and lead image (strict matching: the article
+     must describe a footballer and the birth year must match when known);
+  2. detect the face and its landmarks; reject group shots, profiles, tiny or
+     tilted faces;
+  3. rotate and scale so the eyes are level, the same distance apart and at the
+     same height in every image;
+  4. remove the background (person segmentation, keeping only the subject);
+  5. apply one gentle colour normalisation;
+  6. save a 256x256 transparent WebP and record the source, author and licence.
+
+Runs incrementally: processed players and recent misses are skipped, and a
+time budget stops the run cleanly so the next run continues where it left off.
+
+Output (in --out):
+  index.json   {espn_id: {f, n, page, file, a, l, lu, v}}  (served to the site)
+  state.json   misses and source URLs (pipeline only)
+  p/<id>.webp  the cutouts
+
+Licences: CC BY / CC BY-SA images require credit, and edited versions of
+CC BY-SA images are shared under the same licence. The site credits every
+image (author, licence, link) on the player page and on /credits.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import html
+import io
+import json
+import math
+import os
+import re
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import requests
+from PIL import Image
+
+PIPE_VERSION = 1
+UA = "HalfspacePhotoPipeline/1.0 (+https://github.com/prateekbharadwaj1998/dashboard; player cutouts from free-licence photos)"
+ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer"
+WIKI_API = "https://en.wikipedia.org/w/api.php"
+DEFAULT_LEAGUES = "eng.1,esp.1,ger.1,ita.1,fra.1,por.1,ned.1,usa.1,ksa.1,eng.2"
+MISS_RETRY_DAYS = 21
+FREE_LICENCE = re.compile(r"^(cc0|cc[- ]by|public domain|pd|attribution|gfdl|fal|copyrighted free use)", re.I)
+
+S = 256  # output size
+EYE_DIST = 0.20 * S  # distance between the eyes in the output
+EYE_Y = 0.40 * S  # height of the eye line in the output
+
+session = requests.Session()
+session.headers["User-Agent"] = UA
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+def get_json(url, params=None, tries=5):
+    for i in range(tries):
+        try:
+            r = session.get(url, params=params, timeout=30)
+            if r.status_code == 429:
+                wait = int(r.headers.get("retry-after") or 30)
+                log(f"  429 from {url.split('/')[2]}, waiting {wait}s")
+                time.sleep(min(wait, 120))
+                continue
+            r.raise_for_status()
+            return r.json()
+        except requests.RequestException as e:
+            if i == tries - 1:
+                raise
+            time.sleep(2 * (i + 1))
+            log(f"  retry {url.split('/')[2]}: {e}")
+    return None
+
+
+# ---------------------------------------------------------------- players
+
+
+def roster_players(leagues: list[str]) -> dict[str, dict]:
+    players: dict[str, dict] = {}
+    for lg in leagues:
+        try:
+            js = get_json(f"{ESPN}/{lg}/teams")
+        except Exception as e:  # noqa: BLE001
+            log(f"! {lg}: teams failed: {e}")
+            continue
+        teams = [t["team"] for t in (js.get("sports", [{}])[0].get("leagues", [{}])[0].get("teams", []))]
+        log(f"{lg}: {len(teams)} teams")
+        for t in teams:
+            try:
+                r = get_json(f"{ESPN}/{lg}/teams/{t['id']}/roster")
+            except Exception as e:  # noqa: BLE001
+                log(f"! roster {t.get('displayName')}: {e}")
+                continue
+            for a in r.get("athletes", []):
+                pid = str(a.get("id") or "")
+                if not pid or pid in players:
+                    continue
+                dob = a.get("dateOfBirth") or ""
+                year = int(dob[:4]) if re.match(r"^\d{4}", dob) else None
+                players[pid] = {
+                    "id": pid,
+                    "name": a.get("displayName") or a.get("fullName") or "",
+                    "full": a.get("fullName") or "",
+                    "year": year,
+                    "team": t.get("displayName"),
+                    "league": lg,
+                }
+            time.sleep(0.15)
+    return players
+
+
+# ---------------------------------------------------------------- wikipedia
+
+FOOTBALLER = re.compile(r"footballer|soccer player|association football", re.I)
+
+
+def candidates(p: dict) -> list[str]:
+    out: list[str] = []
+    for n in dict.fromkeys([p["name"].strip(), p["full"].strip()]):
+        if not n:
+            continue
+        if p["year"]:
+            out.append(f"{n} (footballer, born {p['year']})")
+        out += [f"{n} (footballer)", n]
+    return list(dict.fromkeys(out))
+
+
+def accept(desc: str | None, year: int | None) -> bool:
+    if not desc or not FOOTBALLER.search(desc):
+        return False
+    m = re.search(r"born (\d{4})", desc)
+    born = int(m.group(1)) if m else None
+    if year and born:
+        return born == year
+    if not year and born:
+        return born >= datetime.now().year - 44
+    return True
+
+
+def wiki_lookup(players: list[dict]) -> dict[str, dict]:
+    """espn id -> {page, file, src, w, h}"""
+    titles: list[str] = []
+    for p in players:
+        titles += candidates(p)
+    titles = list(dict.fromkeys(titles))
+    pages: dict[str, dict] = {}
+    for i in range(0, len(titles), 50):
+        chunk = titles[i : i + 50]
+        js = get_json(
+            WIKI_API,
+            {
+                "action": "query",
+                "format": "json",
+                "formatversion": "2",
+                "redirects": "1",
+                "prop": "pageimages|description",
+                "piprop": "thumbnail|name",
+                "pithumbsize": "960",
+                "titles": "|".join(chunk),
+            },
+        )
+        q = (js or {}).get("query", {})
+        alias = {n["from"]: n["to"] for n in q.get("normalized", []) + q.get("redirects", [])}
+        by_title = {pg["title"]: pg for pg in q.get("pages", [])}
+        for t in chunk:
+            final = t
+            for _ in range(3):
+                final = alias.get(final, final)
+            pg = by_title.get(final)
+            if pg and not pg.get("missing"):
+                pages[t] = pg
+        time.sleep(1.0)
+        if (i // 50) % 20 == 0:
+            log(f"  wikipedia: {min(i + 50, len(titles))}/{len(titles)} titles")
+    found: dict[str, dict] = {}
+    for p in players:
+        for t in candidates(p):
+            pg = pages.get(t)
+            th = (pg or {}).get("thumbnail")
+            if th and th.get("source") and accept(pg.get("description"), p["year"]):
+                found[p["id"]] = {"page": pg["title"], "file": pg.get("pageimage"), "src": th["source"], "w": th.get("width"), "h": th.get("height")}
+                break
+    return found
+
+
+def strip_html(s: str) -> str:
+    return html.unescape(re.sub(r"<[^>]+>", "", s or "")).strip()
+
+
+def attributions(files: list[str]) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    files = [f for f in dict.fromkeys(files) if f]
+    for i in range(0, len(files), 50):
+        chunk = files[i : i + 50]
+        js = get_json(
+            WIKI_API,
+            {
+                "action": "query",
+                "format": "json",
+                "formatversion": "2",
+                "prop": "imageinfo",
+                "iiprop": "extmetadata",
+                "iiextmetadatafilter": "Artist|LicenseShortName|LicenseUrl",
+                "titles": "|".join(f"File:{f}" for f in chunk),
+            },
+        )
+        for pg in (js or {}).get("query", {}).get("pages", []):
+            md = ((pg.get("imageinfo") or [{}])[0]).get("extmetadata", {})
+            name = pg["title"].split(":", 1)[-1].replace(" ", "_")
+            out[name] = {
+                "a": strip_html(md.get("Artist", {}).get("value", ""))[:120],
+                "l": strip_html(md.get("LicenseShortName", {}).get("value", "")),
+                "lu": md.get("LicenseUrl", {}).get("value", ""),
+            }
+        time.sleep(1.0)
+    return out
+
+
+# ---------------------------------------------------------------- imaging
+
+
+class Processor:
+    def __init__(self):
+        import mediapipe as mp
+        from rembg import new_session
+
+        self.fd = mp.solutions.face_detection.FaceDetection(model_selection=1, min_detection_confidence=0.6)
+        self.seg = new_session("u2net_human_seg")
+
+    def process(self, rgb: np.ndarray) -> tuple[Image.Image | None, str]:
+        import cv2
+        from rembg import remove
+
+        h, w = rgb.shape[:2]
+        res = self.fd.process(rgb)
+        dets = res.detections or []
+        if not dets:
+            return None, "no-face"
+        boxes = []
+        for d in dets:
+            bb = d.location_data.relative_bounding_box
+            boxes.append((bb.width * w * bb.height * h, d))
+        boxes.sort(key=lambda x: -x[0])
+        area, det = boxes[0]
+        if len(boxes) > 1 and boxes[1][0] > 0.45 * area:
+            return None, "several-faces"
+        bb = det.location_data.relative_bounding_box
+        if bb.width * w < 56:
+            return None, "face-too-small"
+        kp = det.location_data.relative_keypoints
+        # mediapipe: 0 right eye, 1 left eye (subject's), 2 nose tip, 3 mouth
+        e1 = np.array([kp[0].x * w, kp[0].y * h])
+        e2 = np.array([kp[1].x * w, kp[1].y * h])
+        nose = np.array([kp[2].x * w, kp[2].y * h])
+        left, right = (e1, e2) if e1[0] < e2[0] else (e2, e1)  # as seen in the image
+        d = np.linalg.norm(right - left)
+        if d < 14:
+            return None, "face-too-small"
+        roll = math.degrees(math.atan2(right[1] - left[1], right[0] - left[0]))
+        if abs(roll) > 28:
+            return None, "tilted"
+        mid = (left + right) / 2
+        yaw = abs(nose[0] - mid[0]) / d
+        if yaw > 0.42:
+            return None, "profile"
+
+        # Similarity transform: eyes level, EYE_DIST apart, centred at (S/2, EYE_Y).
+        # Work at 2x for a cleaner mask, then downscale.
+        k = 2
+        scale = (EYE_DIST * k) / d
+        M = cv2.getRotationMatrix2D((float(mid[0]), float(mid[1])), roll, scale)
+        M[0, 2] += (S * k) / 2 - mid[0]
+        M[1, 2] += EYE_Y * k - mid[1]
+        size = (S * k, S * k)
+        warped = cv2.warpAffine(rgb, M, size, flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+        valid = cv2.warpAffine(np.full((h, w), 255, np.uint8), M, size, flags=cv2.INTER_NEAREST, borderValue=0)
+        # The avatar circle must be (almost) fully covered by the photo.
+        yy, xx = np.mgrid[0 : S * k, 0 : S * k]
+        circle = (xx - S * k / 2) ** 2 + (yy - S * k / 2) ** 2 <= (S * k * 0.48) ** 2
+        cover = (valid[circle] > 0).mean()
+        if cover < 0.9:
+            return None, "tight-crop"
+
+        mask = remove(Image.fromarray(warped), session=self.seg, only_mask=True)
+        m = np.array(mask).astype(np.float32) / 255.0
+        m *= valid.astype(np.float32) / 255.0
+        # Keep only the subject: the connected region that contains the face.
+        bin_ = (m > 0.5).astype(np.uint8)
+        n, lab = cv2.connectedComponents(bin_)
+        fx, fy = int(S * k / 2), int(EYE_Y * k + EYE_DIST * k * 0.6)
+        keep = lab[min(fy, S * k - 1), fx]
+        if keep == 0:
+            return None, "mask-missed-face"
+        subject = (lab == keep).astype(np.float32)
+        subject = cv2.dilate(subject, np.ones((5, 5), np.uint8))
+        m *= subject
+        fg = m.mean()
+        if fg < 0.12 or fg > 0.92:
+            return None, f"mask-{'small' if fg < 0.12 else 'full'}"
+        face_box = m[int(EYE_Y * k - EYE_DIST * k * 0.6) : int(EYE_Y * k + EYE_DIST * k * 1.3), int(S * k / 2 - EYE_DIST * k * 0.7) : int(S * k / 2 + EYE_DIST * k * 0.7)]
+        if face_box.size == 0 or face_box.mean() < 0.65:
+            return None, "mask-cut-face"
+        m = cv2.GaussianBlur(m, (3, 3), 0)
+
+        # Gentle colour normalisation on the subject only: grey-world white
+        # balance (half strength) and a 1-99 percentile contrast stretch.
+        img = warped.astype(np.float32)
+        sel = m > 0.6
+        if sel.sum() > 500:
+            px = img[sel]
+            means = px.mean(axis=0)
+            gain = means.mean() / np.maximum(means, 1)
+            gain = 1 + (gain - 1) * 0.5
+            img = img * gain
+            lo, hi = np.percentile(img[sel], [1, 99])
+            if hi - lo > 40:
+                stretched = (img - lo) * (235.0 / (hi - lo)) + 10
+                img = img * 0.5 + stretched * 0.5
+        img = np.clip(img, 0, 255).astype(np.uint8)
+        rgba = np.dstack([img, (m * 255).astype(np.uint8)])
+        out = Image.fromarray(rgba, "RGBA").resize((S, S), Image.LANCZOS)
+        return out, "ok"
+
+
+def contact_sheet(paths: list[Path], cols=10, cell=72) -> bytes:
+    rows = max(1, math.ceil(len(paths) / cols))
+    sheet = Image.new("RGB", (cols * cell, rows * cell), (28, 30, 36))
+    for i, p in enumerate(paths):
+        try:
+            im = Image.open(p).convert("RGBA").resize((cell, cell), Image.LANCZOS)
+        except Exception:  # noqa: BLE001
+            continue
+        bg = Image.new("RGBA", (cell, cell), (60, 66, 110, 255))
+        bg.alpha_composite(im)
+        sheet.paste(bg.convert("RGB"), ((i % cols) * cell, (i // cols) * cell))
+    buf = io.BytesIO()
+    sheet.save(buf, "JPEG", quality=70)
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------- main
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="photos-out")
+    ap.add_argument("--leagues", default=os.environ.get("LEAGUES") or DEFAULT_LEAGUES)
+    ap.add_argument("--max-new", type=int, default=int(os.environ.get("MAX_NEW") or 4000))
+    ap.add_argument("--time-budget", type=float, default=float(os.environ.get("TIME_BUDGET_MIN") or 80), help="minutes")
+    ap.add_argument("--sheet", action="store_true", help="print a base64 contact sheet of this run's cutouts to the log")
+    args = ap.parse_args()
+    t0 = time.time()
+    out = Path(args.out)
+    (out / "p").mkdir(parents=True, exist_ok=True)
+    index = json.loads((out / "index.json").read_text()) if (out / "index.json").exists() else {}
+    state = json.loads((out / "state.json").read_text()) if (out / "state.json").exists() else {"miss": {}}
+    now = time.time()
+
+    leagues = [s.strip() for s in args.leagues.split(",") if s.strip()]
+    players = roster_players(leagues)
+    log(f"players in rosters: {len(players)}")
+
+    def due(pid: str) -> bool:
+        e = index.get(pid)
+        if e and e.get("v") == PIPE_VERSION and (out / e["f"]).exists():
+            return False
+        mm = state["miss"].get(pid)
+        return not (mm and now - mm["t"] < MISS_RETRY_DAYS * 86400)
+
+    todo = [p for p in players.values() if due(p["id"])][: args.max_new]
+    log(f"to look up: {len(todo)} (already done: {sum(1 for p in players if p in index)})")
+    found = wiki_lookup(todo) if todo else {}
+    log(f"wikipedia matches: {len(found)}/{len(todo)}")
+    for p in todo:
+        if p["id"] not in found:
+            state["miss"][p["id"]] = {"t": now, "r": "no-article-photo"}
+
+    attrib = attributions([f["file"] for f in found.values()]) if found else {}
+    proc = Processor() if found else None
+    reasons: dict[str, int] = {}
+    made: list[Path] = []
+    for i, (pid, f) in enumerate(found.items()):
+        if time.time() - t0 > args.time_budget * 60:
+            log(f"time budget reached after {i} images; the next run continues")
+            break
+        a = attrib.get((f["file"] or "").replace(" ", "_"), {})
+        if a.get("l") and not FREE_LICENCE.search(a["l"]):
+            state["miss"][pid] = {"t": now, "r": f"licence:{a['l']}"}
+            reasons["licence"] = reasons.get("licence", 0) + 1
+            continue
+        try:
+            r = session.get(f["src"], timeout=30)
+            if r.status_code == 429:
+                time.sleep(int(r.headers.get("retry-after") or 30))
+                continue
+            r.raise_for_status()
+            rgb = np.array(Image.open(io.BytesIO(r.content)).convert("RGB"))
+            im, why = proc.process(rgb)
+        except Exception as e:  # noqa: BLE001
+            im, why = None, f"error:{type(e).__name__}"
+        reasons[why] = reasons.get(why, 0) + 1
+        if im is None:
+            state["miss"][pid] = {"t": now, "r": why}
+        else:
+            path = out / "p" / f"{pid}.webp"
+            im.save(path, "WEBP", quality=82, method=6)
+            made.append(path)
+            index[pid] = {"f": f"p/{pid}.webp", "n": players[pid]["name"], "page": f["page"], "file": f["file"], **a, "v": PIPE_VERSION}
+            state["miss"].pop(pid, None)
+        time.sleep(0.25)
+        if i % 100 == 0:
+            log(f"  {i}/{len(found)} processed · {len(made)} cutouts · {reasons}")
+
+    # Drop players no longer on any roster? Keep them: they still appear in old match line-ups.
+    (out / "index.json").write_text(json.dumps(index, separators=(",", ":"), ensure_ascii=False))
+    (out / "state.json").write_text(json.dumps(state, separators=(",", ":")))
+    summary = {
+        "players": len(players),
+        "with_cutout": sum(1 for p in players if p in index),
+        "new_cutouts": len(made),
+        "reasons": reasons,
+        "minutes": round((time.time() - t0) / 60, 1),
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+    log("SUMMARY " + json.dumps(summary))
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+            fh.write(f"## Player cutouts\n\n- Players in rosters: **{summary['players']}**\n- With a cutout: **{summary['with_cutout']}**\n- New this run: **{summary['new_cutouts']}**\n- Rejections: `{json.dumps(reasons)}`\n")
+    if args.sheet and made:
+        b = base64.b64encode(contact_sheet(made[:120])).decode()
+        log("CONTACT_SHEET_BEGIN")
+        for j in range(0, len(b), 4000):
+            log(b[j : j + 4000])
+        log("CONTACT_SHEET_END")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
