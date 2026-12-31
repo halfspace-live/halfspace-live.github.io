@@ -177,6 +177,25 @@ How the layers combine (`src/lib/data/repo.ts`):
 
 If a kick-off has passed but no feed has a result yet, the match shows as **awaiting** rather than a guessed score.
 
+## Player cutouts (`scripts/photos/`)
+
+Sites like this look convincing because every headshot matches: same framing, same eye line, no background. Licensed studio photos cost money, so Halfspace builds its own set from free-licence Wikipedia and Wikimedia Commons photos:
+
+```mermaid
+flowchart LR
+  R[ESPN rosters<br/>10 leagues] --> W[Wikipedia match<br/>footballer + birth year]
+  W --> F[Face + landmarks<br/>reject profiles, groups, tiny faces]
+  F --> A[Align<br/>eyes level, same size and height]
+  A --> M[Person segmentation<br/>keep only the subject]
+  M --> C[Colour normalise]
+  C --> O[256px WebP<br/>+ author and licence]
+```
+
+- Runs in GitHub Actions (`.github/workflows/player-photos.yml`) every night and on demand. It is incremental: results live in the Actions cache, so each run only handles new players, within a time budget. Misses are retried after three weeks.
+- Quality gates drop anything that would break the set: no face, more than one face, turned or tilted heads, tight crops, and background left beside the head. A photo that doesn't pass falls back to a silhouette rather than an odd-looking image.
+- The Pages build restores the latest cutouts into `public/players/`. In the app, each list of players picks one style: cutouts when at least half have one, otherwise graded photos or silhouettes, so a list is never a mix.
+- Every image is credited (author, licence, source) on the player page and on `/credits`. Edited CC BY-SA photos are shared under the same licence.
+
 ## Analytics (`src/lib/derive.ts`, pure functions)
 
 - **Standings:** tie-breaks are points, then goal difference, then goals scored. Filters for home, away and last 5.
