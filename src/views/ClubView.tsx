@@ -76,8 +76,8 @@ function scheduleMatches(js: any): MatchCard[] {
     .filter(Boolean) as MatchCard[];
 }
 
-function Avatar({ name, flag, color, year }: { name: string; flag?: string; color?: string; year?: number }) {
-  return <PlayerPhoto name={name} year={year} flag={flag} color={color} size={36} />;
+function Avatar({ id, name, flag, color, year }: { id?: string; name: string; flag?: string; color?: string; year?: number }) {
+  return <PlayerPhoto id={id} name={name} year={year} flag={flag} color={color} size={36} />;
 }
 
 function Squad({ players, league, color }: { players: SquadPlayer[]; league: string; color?: string }) {
@@ -90,7 +90,7 @@ function Squad({ players, league, color }: { players: SquadPlayer[]; league: str
   const row = (p: SquadPlayer, i: number) => (
     <motion.li key={p.id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 12) * 0.02 }}>
       <Link href={`/player?id=${p.id}&lg=${league}`} className="grid grid-cols-[36px_1fr_44px_44px_44px_44px] items-center gap-2 rounded-md px-2 py-1.5 hover:bg-hover sm:grid-cols-[36px_1fr_120px_44px_44px_44px_44px]">
-        <Avatar name={p.name} flag={p.flag} color={color} year={p.year} />
+        <Avatar id={p.id} name={p.name} flag={p.flag} color={color} year={p.year} />
         <span className="min-w-0">
           <span className="block truncate text-sm">
             {p.name} {p.injured && <span className="text-2xs text-loss" title="Injured">✚</span>}
@@ -125,7 +125,7 @@ function Squad({ players, league, color }: { players: SquadPlayer[]; league: str
     </div>
   );
   return (
-    <PhotoGroup names={players.map((p) => p.name)}>
+    <PhotoGroup players={players}>
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-5 text-sm">
@@ -275,7 +275,7 @@ export function ClubView() {
         render={(k) => (
           <>
       {k === "overview" && (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="space-y-4">
             {next && (
               <Panel title="Next match" pad={false}>
@@ -296,11 +296,11 @@ export function ClubView() {
           <div className="space-y-4">
             {squad.length > 0 && (
               <Panel title="Top scorers" pad={false}>
-                <PhotoGroup names={[...squad].sort((a, b) => b.goals - a.goals || b.assists - a.assists).slice(0, 5).map((p) => p.name)}>
+                <PhotoGroup players={[...squad].sort((a, b) => b.goals - a.goals || b.assists - a.assists).slice(0, 5)}>
                 <div className="px-2 pb-2">
                   {[...squad].sort((a, b) => b.goals - a.goals || b.assists - a.assists).slice(0, 5).map((p) => (
                     <Link key={p.id} href={`/player?id=${p.id}&lg=${lg}`} className="flex h-10 items-center gap-2.5 rounded-md px-2 hover:bg-hover">
-                      <Avatar name={p.name} flag={p.flag} color={team.color} year={p.year} />
+                      <Avatar id={p.id} name={p.name} flag={p.flag} color={team.color} year={p.year} />
                       <span className="min-w-0 flex-1 truncate text-sm">{p.name}</span>
                       <span className="tnum text-sm font-semibold">{p.goals}</span>
                       <span className="tnum w-8 text-right text-2xs text-fg-4">{p.assists} A</span>

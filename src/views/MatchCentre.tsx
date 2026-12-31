@@ -227,7 +227,7 @@ function PlayerSheet({ p, onClose, league, teamName }: { p: LineupPlayer | null;
               <X size={16} />
             </button>
             <div className="flex items-center gap-4">
-              <PlayerPhoto name={p.name} size={72} rounded="xl" />
+              <PlayerPhoto id={p.id} name={p.name} size={72} rounded="xl" />
               <div className="min-w-0">
                 <div className="text-2xs text-fg-4">{teamName} · {p.posName || p.pos}</div>
                 <div className="mt-0.5 text-[20px] leading-7 font-semibold tracking-[-0.015em]">{p.name}</div>

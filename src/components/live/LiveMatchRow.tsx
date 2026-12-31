@@ -72,7 +72,7 @@ export function LiveMatchRow({ m, index = 0, flash, showLeague }: { m: MatchCard
         href={espnMatchHref(m.id)}
         className={clsx(
           "group relative grid min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 transition-colors duration-100 hover:bg-hover",
-          "grid-cols-[54px_1fr_60px_1fr] sm:grid-cols-[64px_1fr_76px_1fr_minmax(0,180px)]",
+          "grid-cols-[54px_minmax(0,1fr)_60px_minmax(0,1fr)] sm:grid-cols-[64px_minmax(0,1fr)_76px_minmax(0,1fr)_minmax(0,180px)]",
         )}
       >
         <span className="flex flex-col leading-tight">

@@ -6,8 +6,9 @@ import type { LineupPlayer, TeamLineup } from "@/lib/espn/normalize";
 import { ratingStyle } from "@/lib/espn/rating";
 import { useSize } from "@/components/charts/core";
 import { onColor } from "./colors";
-import { usePhotoCoverage, usePlayerPhoto } from "@/lib/photos";
-import { PHOTO_DUOTONE, PhotoGroup, PlayerPhoto, photoCrop } from "@/components/ui/PlayerPhoto";
+import { usePlayerPhoto } from "@/lib/photos";
+import { cutoutSrc, useCutouts } from "@/lib/cutouts";
+import { PHOTO_DUOTONE, PhotoGroup, PlayerPhoto, photoCrop, usePhotoMode, type PhotoMode } from "@/components/ui/PlayerPhoto";
 
 // ------------------------------------------------------------ placement
 const DEPTH: [RegExp, number][] = [
@@ -140,7 +141,10 @@ function PitchLines({ vertical }: { vertical: boolean }) {
   );
 }
 
-function PlayerNode({ n, i, inView, onSelect, selected, maxX, photos }: { n: Node; i: number; inView: boolean; onSelect: (p: LineupPlayer) => void; selected: boolean; maxX: number; photos: boolean }) {
+function PlayerNode({ n, i, inView, onSelect, selected, maxX, mode }: { n: Node; i: number; inView: boolean; onSelect: (p: LineupPlayer) => void; selected: boolean; maxX: number; mode: PhotoMode | null }) {
+  const photos = mode === "photo" || mode === "cutout";
+  const idx = useCutouts();
+  const cut = mode === "cutout" ? idx?.[p_id(n)] : undefined;
   const p = n.p;
   const goals = p.stats.G;
   const r = p.rating;
@@ -148,8 +152,8 @@ function PlayerNode({ n, i, inView, onSelect, selected, maxX, photos }: { n: Nod
   const fg = onColor(n.color);
   const name = p.last.length > 11 ? `${p.last.slice(0, 10)}…` : p.last;
   const chipX = n.x + 5.8 > maxX ? n.x - 5.6 : n.x + 1.2; // keep the rating chip inside the pitch
-  const looked = usePlayerPhoto(photos ? p.name : undefined);
-  const photo = photos ? looked : null;
+  const looked = usePlayerPhoto(mode === "photo" ? p.name : undefined);
+  const photo = mode === "photo" ? looked : null;
   const clipId = `pc-${n.side}-${p.id}`;
   const R = 2.35; // constant node size — never flips between photo / number
   const crop = photo ? photoCrop(photo) : null;
@@ -164,7 +168,22 @@ function PlayerNode({ n, i, inView, onSelect, selected, maxX, photos }: { n: Nod
       onClick={() => onSelect(p)}
     >
       <circle cx={n.x} cy={n.y} r={R} fill={photo || photos ? `color-mix(in oklab, ${n.color} 28%, var(--bg-elevated))` : n.color} />
-      {photo ? (
+      {cut ? (
+        <>
+          <clipPath id={clipId}>
+            <circle cx={n.x} cy={n.y} r={R - 0.1} />
+          </clipPath>
+          <image
+            href={cutoutSrc(cut)}
+            x={n.x - R * 1.28}
+            y={n.y - 0.2 * R - 0.88 * R * 1.28}
+            width={R * 2 * 1.28}
+            height={R * 2 * 1.28}
+            clipPath={`url(#${clipId})`}
+            preserveAspectRatio="xMidYMid slice"
+          />
+        </>
+      ) : photo ? (
         <>
           <clipPath id={clipId}>
             <circle cx={n.x} cy={n.y} r={R - 0.1} />
@@ -241,9 +260,10 @@ export function Pitch({ lineups, colors, onSelect, selectedId }: { lineups: Team
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, amount: 0.2 });
   const nodes = useMemo(() => layout(lineups, colors, vertical), [lineups, colors, vertical]);
-  const starters = useMemo(() => lineups.flatMap((l) => l.starters.map((p) => p.name)), [lineups]);
-  // Photos only when ≥70% of starters have one — otherwise uniform shirt numbers.
-  const photos = usePhotoCoverage(starters) === true;
+  const starters = useMemo(() => lineups.flatMap((l) => l.starters), [lineups]);
+  // Cutouts when half the starters have one; else photos when ≥70% have a free
+  // photo; otherwise uniform shirt numbers. Decided once for the whole pitch.
+  const mode = usePhotoMode(starters, 0.7);
   const vb = vertical ? "0 0 68 105" : "0 0 105 68";
   return (
     <div ref={wrapRef}>
@@ -251,7 +271,7 @@ export function Pitch({ lineups, colors, onSelect, selectedId }: { lineups: Team
         <svg viewBox={vb} className="absolute inset-0 h-full w-full select-none" role="img" aria-label="Starting line-ups on the pitch">
           <PitchLines vertical={vertical} />
           {nodes.map((n, i) => (
-            <PlayerNode key={`${n.side}-${n.p.id}-${i}`} n={n} i={i} inView={inView} onSelect={onSelect} selected={selectedId === n.p.id} maxX={vertical ? 68 : 105} photos={photos} />
+            <PlayerNode key={`${n.side}-${n.p.id}-${i}`} n={n} i={i} inView={inView} onSelect={onSelect} selected={selectedId === n.p.id} maxX={vertical ? 68 : 105} mode={mode} />
           ))}
         </svg>
       </div>
@@ -266,7 +286,7 @@ export function BenchList({ lineup, color, onSelect, league }: { lineup: TeamLin
   const [open, setOpen] = useState(false);
   const row = (p: LineupPlayer) => (
     <button key={p.id} onClick={() => onSelect(p)} className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-hover">
-      <PlayerPhoto name={p.name} size={24} color={color} />
+      <PlayerPhoto id={p.id} name={p.name} size={24} color={color} />
       <span className="tnum w-5 shrink-0 text-center text-2xs text-fg-4">{p.jersey}</span>
       <span className="min-w-0 flex-1 truncate">{p.name}</span>
       {p.subbedIn != null && <span className="tnum text-2xs text-win">↑ {p.subbedIn}</span>}
@@ -279,7 +299,7 @@ export function BenchList({ lineup, color, onSelect, league }: { lineup: TeamLin
     </button>
   );
   return (
-    <PhotoGroup names={lineup.bench.map((p) => p.name)}>
+    <PhotoGroup players={lineup.bench}>
       <div className="mb-1 flex items-center justify-between px-2 text-2xs font-medium text-fg-4">
         <span>Substitutes{lineup.coach ? ` · Coach ${lineup.coach}` : ""}</span>
         <Link href={`/team?id=${lineup.team.id}&lg=${league}`} className="hover:text-fg">
@@ -298,3 +318,5 @@ export function BenchList({ lineup, color, onSelect, league }: { lineup: TeamLin
     </PhotoGroup>
   );
 }
+
+const p_id = (n: Node) => n.p.id;

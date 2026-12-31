@@ -15,6 +15,7 @@ import { onColor } from "@/components/matchcentre/colors";
 import { usePlayerPhoto, yearOf } from "@/lib/photos";
 import { PhotoCredit } from "@/components/ui/PhotoCredit";
 import { PHOTO_GRADE, photoCrop } from "@/components/ui/PlayerPhoto";
+import { cutoutSrc, useCutouts, type Cutout } from "@/lib/cutouts";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -50,11 +51,49 @@ function Shirt({ name, number, color }: { name: string; number?: string; color: 
   );
 }
 
-/** Real photo (Wikimedia) as a portrait card; the team-colour shirt when none exists. */
-function Portrait({ name, year, number, color }: { name: string; year?: number; number?: string; color: string }) {
-  const photo = usePlayerPhoto(name, year);
+/** Studio-style cutout on the team's colours, like a matchday programme. */
+function CutoutPortrait({ c, name, number, color }: { c: Cutout; name: string; number?: string; color: string }) {
   const [ok, setOk] = useState(false);
-  if (photo === null) return <Shirt name={name} number={number} color={color} />;
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <motion.div
+        initial={{ opacity: 0, y: 10, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: "spring", stiffness: 220, damping: 24 }}
+        className="relative h-[220px] w-[176px] overflow-hidden rounded-2xl shadow-elevated"
+        style={{ background: `radial-gradient(90% 70% at 50% 25%, color-mix(in oklab, ${color} 70%, #fff 6%), color-mix(in oklab, ${color} 35%, var(--bg-elevated)))` }}
+      >
+        <span className="absolute inset-0 opacity-[.18]" style={{ background: "repeating-linear-gradient(115deg, #fff 0 1px, transparent 1px 14px)" }} />
+        {number && (
+          <span className="tnum absolute top-1 right-3 text-[64px] leading-none font-black opacity-25" style={{ color: onColor(color) }}>
+            {number}
+          </span>
+        )}
+        {!ok && <span className="skeleton absolute inset-0 !rounded-2xl" />}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={cutoutSrc(c)}
+          alt={name}
+          onLoad={() => setOk(true)}
+          className={clsx("absolute bottom-0 left-1/2 h-[220px] w-[220px] max-w-none -translate-x-1/2 transition-opacity duration-500", ok ? "opacity-100" : "opacity-0")}
+          style={{ filter: "drop-shadow(0 8px 18px rgb(0 0 0 / .35))" }}
+        />
+      </motion.div>
+      <span className="max-w-[220px] text-center text-[10px] text-fg-4">
+        <PhotoCredit cutout={c} />
+      </span>
+    </div>
+  );
+}
+
+/** Real photo (Wikimedia) as a portrait card; the team-colour shirt when none exists. */
+function Portrait({ pid, name, year, number, color }: { pid?: string; name: string; year?: number; number?: string; color: string }) {
+  const idx = useCutouts();
+  const cut = pid && idx ? idx[pid] : undefined;
+  const photo = usePlayerPhoto(idx && !cut ? name : undefined, year);
+  const [ok, setOk] = useState(false);
+  if (cut) return <CutoutPortrait c={cut} name={name} number={number} color={color} />;
+  if (idx && photo === null) return <Shirt name={name} number={number} color={color} />;
   return (
     <div className="flex flex-col items-center gap-1.5">
       <motion.div
@@ -188,7 +227,7 @@ export function PlayerView() {
               ))}
             </div>
           </div>
-          <Portrait name={a.displayName} year={yearOf(a.dateOfBirth ?? a.displayDOB)} number={a.jersey} color={color} />
+          <Portrait pid={id} name={a.displayName} year={yearOf(a.dateOfBirth ?? a.displayDOB)} number={a.jersey} color={color} />
         </div>
         <div className="relative mt-5 grid grid-cols-4 gap-4 border-t pt-4">
           {[

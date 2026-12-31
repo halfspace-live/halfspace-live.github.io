@@ -114,7 +114,7 @@ function Leaders({ slug }: { slug: string }) {
     <div className="grid gap-4 md:grid-cols-2">
       {cats.map((c) => (
         <Panel key={c.name} title={`Top ${String(c.displayName).toLowerCase()}`} pad={false}>
-          <PhotoGroup names={(c.leaders ?? []).slice(0, 15).map((l: any) => l.athlete?.displayName ?? "")}>
+          <PhotoGroup players={(c.leaders ?? []).slice(0, 15).map((l: any) => ({ id: l.athlete?.id ? String(l.athlete.id) : undefined, name: l.athlete?.displayName ?? "" }))}>
           <ol className="px-2 pb-2">
             {(c.leaders ?? []).slice(0, 15).map((l: any, i: number) => {
               const a = l.athlete ?? {};
@@ -130,7 +130,7 @@ function Leaders({ slug }: { slug: string }) {
                       transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: i * 0.03 }}
                     />
                     <span className="tnum relative w-5 text-xs text-fg-4">{i + 1}</span>
-                    <PlayerPhoto name={a.displayName} size={28} className="relative" />
+                    <PlayerPhoto id={a.id ? String(a.id) : undefined} name={a.displayName} size={28} color={team.color ? `#${team.color}` : undefined} className="relative" />
                     <span className="relative min-w-0 flex-1 truncate text-sm">{a.displayName}</span>
                     {team.logos?.[0]?.href || team.logo ? <TeamLogo src={team.logos?.[0]?.href ?? team.logo} abbr={team.abbreviation} size={16} className="relative" /> : null}
                     <span className="relative text-2xs text-fg-4">{(l.shortDisplayValue ?? "").split(":")[0]?.replace("M", "")} apps</span>

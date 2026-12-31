@@ -186,7 +186,10 @@ function SidebarInner() {
           Streamer studio
         </NavItem>
         <p className="px-2 pt-1 text-[10.5px] text-fg-4" title="Live data: ESPN public API · Player photos: Wikimedia Commons · History: openfootball">
-          Live data via ESPN
+          Live data via ESPN ·{" "}
+          <Link href="/credits" className="hover:text-fg-2 hover:underline">
+            Photo credits
+          </Link>
         </p>
       </div>
     </div>

@@ -200,11 +200,11 @@ function TopRated({ d, onSelect }: { d: MatchDetail; onSelect: (p: LineupPlayer)
       subtitle="HS Rating · beta"
       pad={false}
     >
-      <PhotoGroup names={list.map((x) => x.p.name)}>
+      <PhotoGroup players={list.map((x) => x.p)}>
       <div className="px-2 pb-2">
         {list.map(({ p, l }) => (
           <button key={p.id} onClick={() => onSelect(p)} className="flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 text-left hover:bg-hover">
-            <PlayerPhoto name={p.name} size={32} color={l.team.color} />
+            <PlayerPhoto id={p.id} name={p.name} size={32} color={l.team.color} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm">{p.name}</span>
               <span className="block text-2xs text-fg-4">
@@ -225,7 +225,7 @@ export function Overview({ d, colors, onTab, onSelect }: { d: MatchDetail; color
   const started = d.card.state !== "pre";
   const group = d.standings.find((g) => g.rows.some((r) => r.team.id === d.card.home.id || r.team.id === d.card.away.id));
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-4">
         {started && d.events.some((e) => e.kind !== "period") && (
           <Panel title="Key events" pad={false}>

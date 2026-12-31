@@ -2,6 +2,7 @@
 import clsx from "clsx";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { usePhotoCoverage, usePlayerPhoto, type Photo } from "@/lib/photos";
+import { cutoutShare, cutoutSrc, useCutouts, type Cutout } from "@/lib/cutouts";
 
 /**
  * Crop rules that make mixed Wikimedia shots read as one set of headshots.
@@ -21,14 +22,44 @@ export const PHOTO_GRADE = "saturate(.85) contrast(1.06) brightness(1.02)";
 export const PHOTO_DUOTONE = "grayscale(1) contrast(1.08) brightness(1.04)";
 
 /**
- * A list of players decides once whether it has enough photos to show them.
- * Below the threshold every avatar in the list is the same silhouette, so a
- * list is never a patchwork of faces and blanks.
+ * How a list of players is drawn, decided once for the whole list:
+ *  - "cutout": at least half have a studio-style cutout → cutouts, silhouettes for the rest
+ *  - "photo":  otherwise, if enough have a free Wikipedia photo → graded photos
+ *  - "none":   every avatar is the same silhouette
+ * so a list is never a patchwork of different kinds of image.
  */
-const PhotoGroupCtx = createContext<boolean | null | undefined>(undefined);
-export function PhotoGroup({ names, threshold = 0.6, children }: { names: string[]; threshold?: number; children: ReactNode }) {
-  const decision = usePhotoCoverage(names, threshold);
-  return <PhotoGroupCtx.Provider value={decision}>{children}</PhotoGroupCtx.Provider>;
+export type PhotoMode = "cutout" | "photo" | "none";
+const PhotoGroupCtx = createContext<{ mode: PhotoMode | null } | undefined>(undefined);
+
+export function usePhotoMode(players: { id?: string; name: string }[], threshold = 0.6): PhotoMode | null {
+  const idx = useCutouts();
+  const cut = idx ? cutoutShare(idx, players.map((p) => p.id)) >= 0.5 : null;
+  const live = usePhotoCoverage(idx && !cut ? players.map((p) => p.name) : [], threshold);
+  if (idx === null) return null;
+  if (cut) return "cutout";
+  return live === null ? null : live ? "photo" : "none";
+}
+
+export function PhotoGroup({ players, threshold = 0.6, children }: { players: { id?: string; name: string }[]; threshold?: number; children: ReactNode }) {
+  const mode = usePhotoMode(players, threshold);
+  return <PhotoGroupCtx.Provider value={{ mode }}>{children}</PhotoGroupCtx.Provider>;
+}
+
+/** A cutout drawn on the team disc; zooms toward the face at small sizes. */
+export function CutoutImg({ c, size, alt, onReady }: { c: Cutout; size: number; alt: string; onReady?: () => void }) {
+  const zoom = size < 30 ? 1.28 : size < 48 ? 1.14 : 1;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={cutoutSrc(c)}
+      alt={alt}
+      loading={size >= 64 ? "eager" : "lazy"}
+      decoding="async"
+      onLoad={onReady}
+      className="absolute inset-0 h-full w-full object-cover"
+      style={{ transform: `scale(${zoom})`, transformOrigin: "50% 44%" }}
+    />
+  );
 }
 
 /** Neutral head-and-shoulders silhouette for players without a free photo. */
@@ -46,6 +77,7 @@ export function Silhouette({ className }: { className?: string }) {
  * team-colour ring; silhouette (never random initials) when there's no photo.
  */
 export function PlayerPhoto({
+  id,
   name,
   year,
   size = 36,
@@ -55,6 +87,7 @@ export function PlayerPhoto({
   rounded = "full",
   className,
 }: {
+  id?: string;
   name: string;
   year?: number;
   size?: number;
@@ -65,8 +98,13 @@ export function PlayerPhoto({
   className?: string;
 }) {
   const group = useContext(PhotoGroupCtx); // undefined: not in a group
-  const looked = usePlayerPhoto(group === false ? undefined : name, year);
-  const photo = group === undefined || group === true ? looked : null;
+  const idx = useCutouts();
+  const cut = id && idx ? idx[id] : undefined;
+  const mode: PhotoMode | null = group ? group.mode : idx === null ? null : cut ? "cutout" : "photo";
+  const looked = usePlayerPhoto(mode === "photo" ? name : undefined, year);
+  const photo = mode === "photo" ? looked : null;
+  const cutout = mode === "cutout" ? cut : undefined;
+  const [cutReady, setCutReady] = useState(false);
   const [loaded, setLoaded] = useState<string | null>(null);
   const [broken, setBroken] = useState<string | null>(null);
   const src = photo && broken !== photo.src ? photo.src : undefined;
@@ -83,7 +121,11 @@ export function PlayerPhoto({
           boxShadow: `0 0 0 1.5px color-mix(in oklab, ${c} 75%, transparent), inset 0 0 0 1px rgb(255 255 255 / .08)`,
         }}
       >
-        {(!src || loaded !== src) && <Silhouette className="absolute inset-x-[12%] bottom-0 h-[88%] w-[76%] text-fg-4 opacity-50" />}
+        {cutout && (
+          <span className="absolute inset-0" style={{ background: `radial-gradient(80% 70% at 50% 30%, color-mix(in oklab, ${c} 42%, var(--bg-elevated)), color-mix(in oklab, ${c} 14%, var(--bg-elevated)))` }} />
+        )}
+        {(!cutout || !cutReady) && (!src || loaded !== src) && <Silhouette className="absolute inset-x-[12%] bottom-0 h-[88%] w-[76%] text-fg-4 opacity-50" />}
+        {cutout && <CutoutImg c={cutout} size={size} alt={name} onReady={() => setCutReady(true)} />}
         {src && crop && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -112,7 +154,7 @@ export function PlayerPhoto({
           <span className="absolute inset-0" style={{ background: `linear-gradient(to top, color-mix(in oklab, ${c} 35%, transparent), transparent 45%)`, boxShadow: "inset 0 0 24px rgb(0 0 0 / .3)" }} />
         )}
       </span>
-      {jersey && !src && (
+      {jersey && !src && !cutout && (
         <span className="tnum absolute -right-0.5 -bottom-0.5 inline-flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-0.5 text-[8.5px] font-bold" style={{ background: c, color: "#fff" }}>
           {jersey}
         </span>

@@ -35,7 +35,7 @@ function useCrumbs(): { label: string; href?: string }[] {
     ];
   }
   if (parts[0] === "compare") return [{ label: "Compare" }];
-  const LABELS: Record<string, string> = { competition: "Competition", competitions: "Competitions", team: "Team", player: "Player", studio: "Streamer studio", glance: "Glance" };
+  const LABELS: Record<string, string> = { competition: "Competition", competitions: "Competitions", team: "Team", player: "Player", studio: "Streamer studio", glance: "Glance", credits: "Photo credits" };
   if (LABELS[parts[0]]) return [{ label: LABELS[parts[0]] }];
   return [{ label: parts[0] }];
 }

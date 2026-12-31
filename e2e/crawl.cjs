@@ -17,7 +17,7 @@ function walk(dir, acc = []) {
   let routes = walk(root).map(r => r.replace('//', '/'));
   const ids = JSON.parse(fs.readFileSync(path.join(root, 'data/2026-27/epl.json'))).matches;
   routes.push(`/match/?id=${ids[0].id}`, '/match/?id=401879244', '/match/?id=bogus-id', '/match/', '/compare/?a=psg&b=inter', '/compare/?a=nope', '/?date=2026-11-21', '/?date=garbage',
-    '/competition/?lg=eng.1', '/competition/?lg=fifa.world', '/competition/?lg=ind.1', '/competition/?lg=bogus', '/team/?id=359&lg=eng.1', '/team/?id=464', '/player/?id=253989', '/studio/', '/overlay/?w=ticker', '/overlay/?w=table&lg=esp.1', '/glance/');
+    '/competition/?lg=eng.1', '/competition/?lg=fifa.world', '/competition/?lg=ind.1', '/competition/?lg=bogus', '/team/?id=359&lg=eng.1', '/team/?id=464', '/player/?id=253989', '/studio/', '/overlay/?w=ticker', '/overlay/?w=table&lg=esp.1', '/glance/', '/credits/');
   const b = await chromium.launch();
   const issues = [];
   for (const [label, opts] of [['desk', { viewport: { width: 1440, height: 900 } }], ['mob', { ...devices['iPhone 14'] }], ['tablet', { viewport: { width: 820, height: 1100 } }]]) {

@@ -46,7 +46,7 @@ import numpy as np
 import requests
 from PIL import Image
 
-PIPE_VERSION = 1
+PIPE_VERSION = 2
 UA = "HalfspacePhotoPipeline/1.0 (+https://github.com/prateekbharadwaj1998/dashboard; player cutouts from free-licence photos)"
 ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer"
 WIKI_API = "https://en.wikipedia.org/w/api.php"
@@ -55,8 +55,8 @@ MISS_RETRY_DAYS = 21
 FREE_LICENCE = re.compile(r"^(cc0|cc[- ]by|public domain|pd|attribution|gfdl|fal|copyrighted free use)", re.I)
 
 S = 256  # output size
-EYE_DIST = 0.20 * S  # distance between the eyes in the output
-EYE_Y = 0.40 * S  # height of the eye line in the output
+EYE_DIST = 0.18 * S  # distance between the eyes in the output
+EYE_Y = 0.44 * S  # height of the eye line (leaves headroom above the hair)
 
 session = requests.Session()
 session.headers["User-Agent"] = UA
@@ -274,7 +274,7 @@ class Processor:
             return None, "tilted"
         mid = (left + right) / 2
         yaw = abs(nose[0] - mid[0]) / d
-        if yaw > 0.42:
+        if yaw > 0.5:
             return None, "profile"
 
         # Similarity transform: eyes level, EYE_DIST apart, centred at (S/2, EYE_Y).
@@ -310,6 +310,13 @@ class Processor:
         fg = m.mean()
         if fg < 0.12 or fg > 0.92:
             return None, f"mask-{'small' if fg < 0.12 else 'full'}"
+        # Background must be gone above the shoulders: the top corners, beside
+        # the head, should be (almost) empty. Leftover stands, boards or
+        # bystanders show up here.
+        Sk = S * k
+        corners = np.concatenate([m[: int(0.34 * Sk), : int(0.2 * Sk)].ravel(), m[: int(0.34 * Sk), int(0.8 * Sk) :].ravel()])
+        if corners.mean() > 0.12:
+            return None, "background-left"
         face_box = m[int(EYE_Y * k - EYE_DIST * k * 0.6) : int(EYE_Y * k + EYE_DIST * k * 1.3), int(S * k / 2 - EYE_DIST * k * 0.7) : int(S * k / 2 + EYE_DIST * k * 0.7)]
         if face_box.size == 0 or face_box.mean() < 0.65:
             return None, "mask-cut-face"

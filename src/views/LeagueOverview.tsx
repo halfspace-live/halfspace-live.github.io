@@ -19,7 +19,7 @@ export async function LeagueOverview({ id, season }: { id: LeagueId; season: Sea
   return (
     <>
       <LeagueHeader ls={ls} />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Panel title="Standings" subtitle="Computed from every result — tie-breaks: points, goal difference, goals scored" pad={false} className="pb-3">
           <div className="pt-2">
             <StandingsTable league={id} matches={played} teams={ls.teams} logos={ls.logos} />
