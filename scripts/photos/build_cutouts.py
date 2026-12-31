@@ -46,7 +46,7 @@ import numpy as np
 import requests
 from PIL import Image
 
-PIPE_VERSION = 2
+PIPE_VERSION = 3
 UA = "HalfspacePhotoPipeline/1.0 (+https://github.com/prateekbharadwaj1998/dashboard; player cutouts from free-licence photos)"
 ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer"
 WIKI_API = "https://en.wikipedia.org/w/api.php"
@@ -322,24 +322,46 @@ class Processor:
             return None, "mask-cut-face"
         m = cv2.GaussianBlur(m, (3, 3), 0)
 
-        # Gentle colour normalisation on the subject only: grey-world white
-        # balance (half strength) and a 1-99 percentile contrast stretch.
-        img = warped.astype(np.float32)
-        sel = m > 0.6
-        if sel.sum() > 500:
-            px = img[sel]
-            means = px.mean(axis=0)
-            gain = means.mean() / np.maximum(means, 1)
-            gain = 1 + (gain - 1) * 0.5
-            img = img * gain
-            lo, hi = np.percentile(img[sel], [1, 99])
-            if hi - lo > 40:
-                stretched = (img - lo) * (235.0 / (hi - lo)) + 10
-                img = img * 0.5 + stretched * 0.5
-        img = np.clip(img, 0, 255).astype(np.uint8)
+        img = normalise_colour(warped, m)
         rgba = np.dstack([img, (m * 255).astype(np.uint8)])
         out = Image.fromarray(rgba, "RGBA").resize((S, S), Image.LANCZOS)
         return out, "ok"
+
+
+def normalise_colour(rgb: np.ndarray, m: np.ndarray) -> np.ndarray:
+    """Even out brightness and contrast without touching hue.
+
+    Works on lightness only (CIELAB L), measured on the subject, so a red or
+    green kit can never tint the face (balancing all three channels over the
+    whole body did exactly that). Then a very small, capped warm/cool
+    correction taken from the face alone.
+    """
+    import cv2
+
+    lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
+    sel = m > 0.6
+    if sel.sum() < 500:
+        return rgb
+    L = lab[..., 0]
+    lo, hi = np.percentile(L[sel], [1, 99])
+    if hi - lo > 30:
+        stretched = (L - lo) * (235.0 / (hi - lo)) + 10
+        L = L * 0.6 + stretched * 0.4
+    # Keep the overall exposure close to a common mid-level (face-height band).
+    h = m.shape[0]
+    band = sel.copy()
+    band[: int(0.3 * h)] = False
+    band[int(0.62 * h) :] = False
+    if band.sum() > 200:
+        shift = np.clip(138 - float(np.median(L[band])), -18, 18)
+        L = L + shift * 0.5
+        # Face colour cast: nudge a/b towards a typical skin balance, capped hard.
+        for ch, target in ((1, 140.0), (2, 146.0)):
+            d = np.clip(target - float(np.median(lab[..., ch][band])), -7, 7)
+            lab[..., ch] += d * 0.7
+    lab[..., 0] = L
+    out = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB)
+    return out
 
 
 def contact_sheet(paths: list[Path], cols=10, cell=72) -> bytes:
