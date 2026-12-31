@@ -47,7 +47,8 @@ import requests
 from PIL import Image
 
 PIPE_VERSION = 3
-UA = "HalfspacePhotoPipeline/1.0 (+https://github.com/prateekbharadwaj1998/dashboard; player cutouts from free-licence photos)"
+REPO_URL = f"https://github.com/{os.environ.get('GITHUB_REPOSITORY', 'prateekbharadwaj1998/dashboard')}"
+UA = f"HalfspacePhotoPipeline/1.0 (+{REPO_URL}; player cutouts from free-licence photos)"
 ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer"
 WIKI_API = "https://en.wikipedia.org/w/api.php"
 DEFAULT_LEAGUES = "eng.1,esp.1,ger.1,ita.1,fra.1,por.1,ned.1,usa.1,ksa.1,eng.2"
