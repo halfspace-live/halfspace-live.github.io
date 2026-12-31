@@ -99,10 +99,12 @@ function SidebarInner() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-12 items-center gap-2.5 px-4">
-        <Logo />
-        <div className="text-sm font-semibold tracking-[-0.01em]">Halfspace</div>
-      </div>
+      <Link href="/" aria-label="Halfspace home" title="Home" className="group flex h-12 items-center gap-2.5 px-4 outline-none">
+        <span className="transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
+          <Logo />
+        </span>
+        <span className="text-sm font-semibold tracking-[-0.01em] transition-colors group-hover:text-fg">Halfspace</span>
+      </Link>
 
       <div className="px-3 pb-3">
         <button onClick={() => setOpen(true)} className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-md bg-panel px-2.5 text-sm text-fg-3 shadow-ring transition-colors hover:text-fg-2">

@@ -37,9 +37,14 @@ const ok = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'} $
     ok('real-time feed renders', feed === 1 || /No matches/.test(body), String(feed));
     const stats = await p.locator('main header').first().innerText().catch(() => '');
     ok('today header shows live counters', /match/.test(stats) || /No matches/.test(body), stats.slice(0, 60).replace(/\n/g, ' '));
+    const strip = await p.locator('header [data-live-strip]').getAttribute('data-live-strip').catch(() => null);
+    ok('top bar live strip renders', !!strip || /No matches/.test(body), String(strip));
     await p.click('a[aria-label="Next day"]');
     await p.waitForURL(/date=/, { timeout: 8000 });
     ok('day stepper moves a day', /date=\d{4}-\d{2}-\d{2}/.test(path()), path());
+    await p.click('a[aria-label="Halfspace home"]');
+    await p.waitForTimeout(800);
+    ok('logo returns to the home page', !/date=/.test(path()) && /\/dashboard\/?$|^\/$/.test(new URL(p.url()).pathname), path());
   });
 
   await step('all matches (L2)', async () => {

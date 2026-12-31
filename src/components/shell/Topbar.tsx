@@ -10,6 +10,7 @@ import { Segmented } from "@/components/ui/Segmented";
 import type { SeasonId } from "@/lib/data/types";
 import { useMobileNav, usePalette, useTheme } from "./Providers";
 import { Suspense } from "react";
+import { LiveStrip } from "./LiveStrip";
 
 function useCrumbs(): { label: string; href?: string }[] {
   const pathname = usePathname() ?? "/";
@@ -62,7 +63,7 @@ function SeasonSwitch() {
 function Breadcrumbs() {
   const crumbs = useCrumbs();
   return (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
+    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm md:max-w-[38%]">
       {crumbs.map((c, i) => (
         <motion.span
           key={`${c.label}-${i}`}
@@ -97,7 +98,9 @@ export function Topbar() {
       <Suspense>
         <Breadcrumbs />
       </Suspense>
-      <div className="ml-auto flex items-center gap-2">
+      <span aria-hidden className="hidden h-4 w-px shrink-0 bg-[var(--border)] md:block" />
+      <LiveStrip />
+      <div className="flex shrink-0 items-center gap-2">
         <Suspense>
           <SeasonSwitch />
         </Suspense>

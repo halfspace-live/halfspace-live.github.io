@@ -387,3 +387,19 @@ kbd,
 @media (prefers-reduced-motion: reduce) {
   .feed-fresh { animation: none; }
 }
+
+/* Top bar live ticker: the track holds the list twice and slides by half. */
+@keyframes ticker-slide {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.ticker-track {
+  animation: ticker-slide linear infinite;
+}
+.ticker:hover .ticker-track,
+.ticker:focus-within .ticker-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track { animation: none; }
+}
