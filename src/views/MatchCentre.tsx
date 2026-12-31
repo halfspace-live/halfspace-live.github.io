@@ -19,6 +19,8 @@ import { InfoTip } from "@/components/ui/InfoTip";
 import { Pitch, BenchList } from "@/components/matchcentre/Pitch";
 import { Timeline } from "@/components/matchcentre/Timeline";
 import { Overview, stakesLine } from "@/components/matchcentre/Overview";
+import { StoryChips } from "@/components/live/StoryChip";
+import { storiesOf } from "@/lib/espn/stories";
 import { StatBars } from "@/components/matchcentre/StatBars";
 import { RatingChip } from "@/components/matchcentre/RatingChip";
 import { sideColors } from "@/components/matchcentre/colors";
@@ -70,6 +72,7 @@ function Hero({ d, fetchedAt, colors, heroRef }: { d: MatchDetail; fetchedAt?: n
   const [hc, ac] = colors;
   const live = m.state === "in";
   const stakes = stakesLine(d);
+  const stories = storiesOf(d.card, 3);
   const lines = (side: "home" | "away") =>
     d.events.filter((e) => e.side === side && ((/goal|penalty$/.test(e.kind) && e.kind !== "penalty-miss") || e.kind === "red"));
   const team = (s: "home" | "away") => {
@@ -159,7 +162,12 @@ function Hero({ d, fetchedAt, colors, heroRef }: { d: MatchDetail; fetchedAt?: n
         </div>
         {team("away")}
       </div>
-      {stakes && <p className="relative mx-auto mt-5 max-w-2xl text-center text-sm text-fg-2">{stakes}</p>}
+      {stories.length > 0 && (
+        <div className="relative mt-4 flex justify-center">
+          <StoryChips stories={stories} size="md" />
+        </div>
+      )}
+      {stakes && <p className="relative mx-auto mt-4 max-w-2xl text-center text-sm text-fg-2">{stakes}</p>}
     </div>
   );
 }

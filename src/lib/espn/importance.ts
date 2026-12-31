@@ -40,6 +40,9 @@ export const isBig = (t: MatchCard["home"]) => BIG_CLUBS.has(t.id) || BIG_NATION
 
 export function importance(m: MatchCard, followed: Set<string>, now = Date.now(), seenBig?: Set<string>): number {
   if (/PP|Canc|Abd|Postp|Cancel|Aband/i.test(m.status)) return -100;
+  // Still "scheduled" hours after kick-off: the feed never updated (often a
+  // friendly). We can't say what happened, so don't feature it.
+  if (m.state === "pre" && now - Date.parse(m.date) > 3 * 3600_000) return -100;
   let s = tier(m.league) + round(m.note);
   const big = (t: MatchCard["home"]) => isBig(t) || !!seenBig?.has(t.id);
   const hb = big(m.home);

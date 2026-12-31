@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, CircleCheck, Clock3, Radio, X } from "lucide-react";
 import clsx from "clsx";
 import { useBrowserTz } from "@/lib/clientData";
 import { addDays, isDayKey } from "@/lib/data/time";
@@ -17,6 +17,10 @@ import { ScoreRoll } from "@/components/live/ScoreRoll";
 import { TeamLogo } from "@/components/ui/TeamLogo";
 import { CompLogo } from "@/components/ui/CompLogo";
 import { LocalTime } from "@/components/match/LocalTime";
+import { TodayPulse } from "@/components/home/TodayPulse";
+import { StoryChips } from "@/components/live/StoryChip";
+import { storiesOf } from "@/lib/espn/stories";
+import { LiveFeed } from "@/components/live/LiveFeed";
 
 // Non-featured competitions max out at 35 when live, so they never take the hero
 // (unless a followed team plays); any featured competition does.
@@ -56,12 +60,45 @@ function FormPips({ form }: { form?: string }) {
   );
 }
 
+/** Goal moment: the ball curls from the scorer's crest into the scoreline, which then pulses. */
+function GoalArc({ side }: { side: "home" | "away" }) {
+  const reduce = useReducedMotion();
+  if (reduce) return null;
+  const sx = side === "home" ? "16%" : "84%";
+  const apex = side === "home" ? "33%" : "67%";
+  return (
+    <motion.div className="pointer-events-none absolute inset-0 z-[2]" initial={{ opacity: 1 }} exit={{ opacity: 0 }} aria-hidden>
+      <motion.span
+        className="absolute -mt-2 -ml-2 h-4 w-4 rounded-full bg-[var(--text-primary)] shadow-[0_0_18px_rgb(255_255_255/.5)]"
+        initial={{ left: sx, top: "52%", scale: 0.6 }}
+        animate={{ left: [sx, apex, "50%"], top: ["52%", "14%", "46%"], scale: [0.6, 1.1, 0.4], rotate: [0, 360, 540] }}
+        transition={{ duration: 0.9, ease: "easeOut", times: [0, 0.5, 1] }}
+      />
+      <motion.span
+        className="absolute top-[46%] left-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-win"
+        initial={{ scale: 0, opacity: 0 }}
+        animate={{ scale: [0, 1.6], opacity: [0, 0.9, 0] }}
+        transition={{ delay: 0.85, duration: 0.9, ease: "easeOut" }}
+      />
+      <motion.span
+        className="absolute top-3 left-1/2 -translate-x-1/2 rounded-md bg-win px-2 py-0.5 text-xs font-bold tracking-[0.2em] text-black"
+        initial={{ opacity: 0, y: 6, scale: 0.9 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ delay: 0.8, type: "spring", stiffness: 500, damping: 22 }}
+      >
+        GOAL
+      </motion.span>
+    </motion.div>
+  );
+}
+
 /** The one thing to look at. Live → Next up → Result of the day. */
 function Hero({ m, kind, flash }: { m: MatchCard; kind: "live" | "next" | "result"; flash?: "home" | "away" }) {
   const live = kind === "live";
   const comp = compBySlug(m.league);
   const scorers = (side: "home" | "away") => m.events.filter((e) => e.team === side && e.type !== "yellow");
   const pct = Math.min(100, (minuteOf(m) / 90) * 100);
+  const stories = storiesOf(m, 3);
   return (
     <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 260, damping: 28 }}>
       <Link
@@ -126,6 +163,12 @@ function Hero({ m, kind, flash }: { m: MatchCard; kind: "live" | "next" | "resul
             )}
           </div>
         </div>
+        {stories.length > 0 && (
+          <div className="relative mt-4 flex justify-center">
+            <StoryChips stories={stories} size="md" />
+          </div>
+        )}
+        <AnimatePresence>{flash && <GoalArc key={`${flash}-${m.home.score}-${m.away.score}`} side={flash} />}</AnimatePresence>
         {live && (
           <div className="relative mt-5 h-[3px] overflow-hidden rounded-full bg-line">
             <motion.span className="block h-full bg-live" initial={false} animate={{ width: `${pct}%` }} transition={{ duration: 1, ease: "linear" }} />
@@ -199,13 +242,14 @@ export function HomeView() {
       }
     }
     if (eligible[0]) return { ...eligible[0], kind: "live" as const };
-    const next = ranked.find((x) => x.m.state === "pre" && (!isToday || Date.parse(x.m.date) - Date.now() < 6 * 3600_000));
+    const isPast = !!(day && today && day < today);
+    const next = isPast ? undefined : ranked.find((x) => x.m.state === "pre" && Date.parse(x.m.date) > Date.now() - 10 * 60_000 && (!isToday || Date.parse(x.m.date) - Date.now() < 6 * 3600_000));
     if (next) return { ...next, kind: "next" as const };
     const result = ranked.find((x) => x.m.state === "post");
     if (result) return { ...result, kind: "result" as const };
     const anyNext = ranked.find((x) => x.m.state === "pre");
     return anyNext ? { ...anyNext, kind: "next" as const } : null;
-  }, [ranked, live, chosen, followed.ids, isToday]);
+  }, [ranked, live, chosen, followed.ids, isToday, day, today]);
 
   useEffect(() => {
     if (!hero) return;
@@ -225,9 +269,9 @@ export function HomeView() {
   // kick-off, then results (latest first).
   const sections = (
     [
-      { key: "in", label: "Live", items: shown.filter((x) => x.m.state === "in") },
-      { key: "pre", label: "Upcoming", items: shown.filter((x) => x.m.state === "pre").sort((a, b) => a.m.date.localeCompare(b.m.date)) },
-      { key: "post", label: "Results", items: shown.filter((x) => x.m.state === "post").sort((a, b) => b.m.date.localeCompare(a.m.date)) },
+      { key: "in", label: "Live", icon: Radio, items: shown.filter((x) => x.m.state === "in") },
+      { key: "pre", label: "Upcoming", icon: Clock3, items: shown.filter((x) => x.m.state === "pre").sort((a, b) => a.m.date.localeCompare(b.m.date)) },
+      { key: "post", label: "Results", icon: CircleCheck, items: shown.filter((x) => x.m.state === "post").sort((a, b) => b.m.date.localeCompare(a.m.date)) },
     ] as const
   ).filter((sec) => sec.items.length);
   const comps = new Set(matches.map((m) => m.league)).size;
@@ -241,34 +285,70 @@ export function HomeView() {
   const nextDay = day ? addDays(day, 1) : null;
   const dayHref = (d: string) => (d === today ? "/" : `/?date=${d}`);
   const topIds = new Set(ranked.slice(0, 20).map((x) => x.m.id));
+  const feedMatches = ranked
+    .filter((x, i) => i < 12 || followed.ids.has(x.m.home.id) || followed.ids.has(x.m.away.id))
+    .map((x) => x.m);
+  const goalCount = matches.reduce((t, m) => t + (m.state === "pre" ? 0 : (m.home.score ?? 0) + (m.away.score ?? 0)), 0);
+  const nextUp = ranked.find((x) => x.m.state === "pre");
+  const vsLine = (m: MatchCard) => `${m.home.short} v ${m.away.short}`;
+  // One plain sentence for someone who has never opened a football app.
+  const sentence = !matches.length ? null : live.length ? (
+    <>
+      <span className="font-medium text-fg">{live.length === 1 ? "1 match is" : `${live.length} matches are`} live right now.</span>{" "}
+      {live[0] && (
+        <>
+          {live.length === 1 ? "" : "The big one: "}
+          {live[0].m.home.short} {live[0].m.home.score ?? 0}–{live[0].m.away.score ?? 0} {live[0].m.away.short}
+          {live[0].m.status ? ` (${live[0].m.status})` : ""}.
+        </>
+      )}
+    </>
+  ) : nextUp && isToday ? (
+    <>
+      Nothing live this minute. <span className="font-medium text-fg">Next up: {vsLine(nextUp.m)}</span> at{" "}
+      <LocalTime iso={nextUp.m.date} opts={{ hour: "2-digit", minute: "2-digit", hour12: false }} />.
+    </>
+  ) : (
+    <>
+      {goalCount} goals across {matches.length} matches{isToday ? " so far" : ""}. Tap any match for the story.
+    </>
+  );
 
   return (
-    <div className="mx-auto max-w-[760px] space-y-5">
+    <div className="mx-auto max-w-[1160px] space-y-5">
       {live.length > 0 && <div className="live-hairline" />}
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="display text-[26px] leading-8">{isToday ? "Today" : day ? fmtDay(day, { weekday: "long", day: "numeric", month: "short" }) : "Today"}</h1>
-          {day && isToday && <p className="text-sm text-fg-3">{fmtDay(day, { weekday: "long", day: "numeric", month: "long" })}</p>}
-          {!isToday && today && (
-            <Link href="/" className="text-sm text-accent-text hover:underline">
+      <TodayPulse
+        title={isToday ? "Today" : day ? fmtDay(day, { weekday: "long", day: "numeric", month: "short" }) : "Today"}
+        subtitle={
+          day && isToday ? (
+            fmtDay(day, { weekday: "long", day: "numeric", month: "long" })
+          ) : !isToday && today ? (
+            <Link href="/" className="text-accent-text hover:underline">
               Back to today
             </Link>
-          )}
-        </div>
-        {day && (
-          <div className="flex items-center gap-1 rounded-lg p-0.5 shadow-ring">
-            <Link href={dayHref(prevDay!)} scroll={false} aria-label="Previous day" className="rounded-md p-1.5 text-fg-3 hover:bg-hover hover:text-fg">
-              <ChevronLeft size={16} />
-            </Link>
-            <span className="px-1 text-xs font-medium text-fg-2">{fmtDay(day, { weekday: "short", day: "numeric", month: "short" })}</span>
-            <Link href={dayHref(nextDay!)} scroll={false} aria-label="Next day" className="rounded-md p-1.5 text-fg-3 hover:bg-hover hover:text-fg">
-              <ChevronRight size={16} />
-            </Link>
-          </div>
-        )}
-      </div>
+          ) : null
+        }
+        sentence={loaded ? sentence : undefined}
+        stats={loaded && matches.length ? { live: live.length, goals: goalCount, matches: matches.length, comps } : null}
+        aside={
+          day && (
+            <div className="flex shrink-0 items-center gap-1 rounded-lg bg-panel p-0.5 shadow-ring">
+              <Link href={dayHref(prevDay!)} scroll={false} aria-label="Previous day" className="rounded-md p-1.5 text-fg-3 hover:bg-hover hover:text-fg">
+                <ChevronLeft size={16} />
+              </Link>
+              <span className="px-1 text-xs font-medium text-fg-2">{fmtDay(day, { weekday: "short", day: "numeric", month: "short" })}</span>
+              <Link href={dayHref(nextDay!)} scroll={false} aria-label="Next day" className="rounded-md p-1.5 text-fg-3 hover:bg-hover hover:text-fg">
+                <ChevronRight size={16} />
+              </Link>
+            </div>
+          )
+        }
+      />
 
       {stale && <p className="rounded-md bg-hover px-3 py-2 text-xs text-fg-3">Scores may be delayed · reconnecting…</p>}
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
+      <div className="min-w-0 space-y-5">
 
       {!loaded && !error ? (
         <div className="space-y-3" aria-busy aria-label="Loading">
@@ -319,10 +399,11 @@ export function HomeView() {
               <h2 className="text-sm font-medium">Top matches</h2>
               <span className="text-2xs text-fg-4">Ranked by competition, stage and what&apos;s live</span>
             </div>
-            <div className="panel px-1.5 py-1.5">
+            <div className="panel px-1.5 py-1.5" data-top-matches>
               {sections.map((sec, si) => (
                 <div key={sec.key} className={clsx(si > 0 && "mt-1.5 border-t border-line pt-1.5")}>
-                  <div className="px-2 pt-1 pb-0.5 text-2xs font-medium tracking-wide text-fg-4 uppercase">
+                  <div className="flex items-center gap-1.5 px-2 pt-1 pb-0.5 text-2xs font-medium tracking-wide text-fg-4 uppercase">
+                    <sec.icon size={11} className={sec.key === "in" ? "text-live" : undefined} aria-hidden />
                     {sec.label}
                   </div>
                   {sec.items.map((x, i) => (
@@ -364,8 +445,16 @@ export function HomeView() {
         </>
       )}
 
+      </div>
+      {loaded && matches.length > 0 && (
+        <aside className="min-w-0 lg:sticky lg:top-16 lg:self-start">
+          <LiveFeed matches={feedMatches} idleLabel={isToday ? "Today so far" : "Whole day"} />
+        </aside>
+      )}
+      </div>
+
       {/* goal toasts — only for top or followed matches */}
-      <div className="pointer-events-none fixed right-4 bottom-4 z-50 flex flex-col gap-2">
+      <div className="pointer-events-none fixed right-4 bottom-24 z-50 flex flex-col gap-2 md:bottom-4">
         <AnimatePresence>
           {goals
             .filter((g) => topIds.has(g.m.id) || followed.ids.has(g.m.home.id) || followed.ids.has(g.m.away.id))

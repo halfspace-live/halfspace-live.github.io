@@ -15,11 +15,12 @@ export interface Photo {
   src: string;
   page: string; // Wikipedia article title (for attribution)
   file?: string; // image file name on Commons/Wikipedia
-  portrait?: boolean; // h ≥ 1.15·w → tighter face crop; otherwise an action/crowd shot
+  portrait?: boolean; // h ≥ 1.15·w
+  ratio?: number; // h / w of the source image — drives the face crop
 }
 
 type Entry = { p: Photo | null; t: number };
-const KEY = "halfspace:photos:v2";
+const KEY = "halfspace:photos:v3";
 const HIT_TTL = 14 * 864e5;
 const MISS_TTL = 3 * 864e5;
 const API = "https://en.wikipedia.org/w/api.php";
@@ -120,7 +121,11 @@ async function fetchBatch(items: { key: string; name: string; year?: number }[])
       if (p?.thumbnail?.source && accept(p.description, it.year)) {
         const w = Number(p.thumbnail.width) || 1;
         const h = Number(p.thumbnail.height) || 1;
-        photo = { src: p.thumbnail.source, page: p.title, file: p.pageimage, portrait: h >= 1.15 * w };
+        // Landscape images are action or crowd shots where the face is small and
+        // somewhere unpredictable — they are what made the set look uneven. Only
+        // upright (portrait-shaped) images are used; the rest get the silhouette.
+        if (h < w * 1.02) break;
+        photo = { src: p.thumbnail.source, page: p.title, file: p.pageimage, portrait: h >= 1.15 * w, ratio: h / w };
         break;
       }
     }

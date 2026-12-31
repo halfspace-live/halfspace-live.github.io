@@ -1,11 +1,34 @@
 "use client";
 import clsx from "clsx";
-import { useState } from "react";
-import { usePlayerPhoto, type Photo } from "@/lib/photos";
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { usePhotoCoverage, usePlayerPhoto, type Photo } from "@/lib/photos";
 
-/** Crop rules that make mixed Wikimedia shots read as one set of headshots. */
+/**
+ * Crop rules that make mixed Wikimedia shots read as one set of headshots.
+ * Upright images only reach here; the taller the image, the more of the body it
+ * shows, so the crop moves up and zooms in further to land on the face.
+ */
 export function photoCrop(p: Photo) {
-  return p.portrait === false ? { pos: "50% 22%", scale: 1.6 } : { pos: "50% 14%", scale: 1.25 };
+  const r = p.ratio ?? (p.portrait ? 1.35 : 1.1);
+  // face: where the face usually sits, as a share of the image height
+  if (r < 1.3) return { pos: "50% 22%", scale: 1.12, face: 0.3, r };
+  if (r < 1.7) return { pos: "50% 12%", scale: 1.4, face: 0.2, r };
+  return { pos: "50% 6%", scale: 1.85, face: 0.12, r };
+}
+
+/** Uniform grade so photos from different cameras and decades sit together. */
+export const PHOTO_GRADE = "saturate(.85) contrast(1.06) brightness(1.02)";
+export const PHOTO_DUOTONE = "grayscale(1) contrast(1.08) brightness(1.04)";
+
+/**
+ * A list of players decides once whether it has enough photos to show them.
+ * Below the threshold every avatar in the list is the same silhouette, so a
+ * list is never a patchwork of faces and blanks.
+ */
+const PhotoGroupCtx = createContext<boolean | null | undefined>(undefined);
+export function PhotoGroup({ names, threshold = 0.6, children }: { names: string[]; threshold?: number; children: ReactNode }) {
+  const decision = usePhotoCoverage(names, threshold);
+  return <PhotoGroupCtx.Provider value={decision}>{children}</PhotoGroupCtx.Provider>;
 }
 
 /** Neutral head-and-shoulders silhouette for players without a free photo. */
@@ -41,7 +64,9 @@ export function PlayerPhoto({
   rounded?: "full" | "xl";
   className?: string;
 }) {
-  const photo = usePlayerPhoto(name, year);
+  const group = useContext(PhotoGroupCtx); // undefined: not in a group
+  const looked = usePlayerPhoto(group === false ? undefined : name, year);
+  const photo = group === undefined || group === true ? looked : null;
   const [loaded, setLoaded] = useState<string | null>(null);
   const [broken, setBroken] = useState<string | null>(null);
   const src = photo && broken !== photo.src ? photo.src : undefined;
@@ -78,12 +103,14 @@ export function PlayerPhoto({
               objectPosition: crop.pos,
               transform: `scale(${crop.scale})`,
               transformOrigin: crop.pos,
-              filter: small ? "grayscale(1) contrast(1.08) brightness(1.04)" : undefined,
+              filter: small ? PHOTO_DUOTONE : PHOTO_GRADE,
             }}
           />
         )}
         {src && loaded === src && small && <span className="absolute inset-0" style={{ background: c, mixBlendMode: "soft-light", opacity: 0.4 }} />}
-        {src && loaded === src && !small && <span className="absolute inset-0" style={{ boxShadow: "inset 0 0 24px rgb(0 0 0 / .35)" }} />}
+        {src && loaded === src && !small && (
+          <span className="absolute inset-0" style={{ background: `linear-gradient(to top, color-mix(in oklab, ${c} 35%, transparent), transparent 45%)`, boxShadow: "inset 0 0 24px rgb(0 0 0 / .3)" }} />
+        )}
       </span>
       {jersey && !src && (
         <span className="tnum absolute -right-0.5 -bottom-0.5 inline-flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-0.5 text-[8.5px] font-bold" style={{ background: c, color: "#fff" }}>

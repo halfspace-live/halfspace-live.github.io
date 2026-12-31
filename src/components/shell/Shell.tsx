@@ -4,6 +4,7 @@ import { useEffect, type ReactNode } from "react";
 import { splitSeason } from "@/lib/paths";
 import { SidebarSuspense } from "./Sidebar";
 import { Topbar } from "./Topbar";
+import { Dock } from "./Dock";
 
 /** App chrome, except on chromeless routes (OBS overlays, glance mode). */
 export function Shell({ children }: { children: ReactNode }) {
@@ -31,7 +32,8 @@ export function Shell({ children }: { children: ReactNode }) {
       <SidebarSuspense />
       <div id="scroll-root" className="relative flex min-w-0 flex-1 flex-col overflow-y-auto">
         <Topbar />
-        <main className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
+        <main className="mx-auto w-full max-w-[1240px] flex-1 px-4 pt-6 pb-28 md:px-8 md:py-8">{children}</main>
+        <Dock />
       </div>
     </div>
   );

@@ -7,7 +7,7 @@ import { ratingStyle } from "@/lib/espn/rating";
 import { useSize } from "@/components/charts/core";
 import { onColor } from "./colors";
 import { usePhotoCoverage, usePlayerPhoto } from "@/lib/photos";
-import { PlayerPhoto } from "@/components/ui/PlayerPhoto";
+import { PHOTO_DUOTONE, PhotoGroup, PlayerPhoto, photoCrop } from "@/components/ui/PlayerPhoto";
 
 // ------------------------------------------------------------ placement
 const DEPTH: [RegExp, number][] = [
@@ -152,7 +152,8 @@ function PlayerNode({ n, i, inView, onSelect, selected, maxX, photos }: { n: Nod
   const photo = photos ? looked : null;
   const clipId = `pc-${n.side}-${p.id}`;
   const R = 2.35; // constant node size — never flips between photo / number
-  const zoom = photo?.portrait === false ? 1.6 : 1.25;
+  const crop = photo ? photoCrop(photo) : null;
+  const zoom = crop ? crop.scale + 0.15 : 1;
   return (
     <motion.g
       initial={{ opacity: 0, scale: 0.6 }}
@@ -172,11 +173,11 @@ function PlayerNode({ n, i, inView, onSelect, selected, maxX, photos }: { n: Nod
             <image
               href={photo.src}
               x={n.x - R * zoom}
-              y={n.y - R - R * (zoom - 1) * 0.35}
+              y={n.y - 0.25 * R - R * 2 * zoom * (crop?.r ?? 1) * (crop?.face ?? 0.3)}
               width={R * 2 * zoom}
               height={R * 2 * zoom}
               preserveAspectRatio="xMidYMin slice"
-              style={{ filter: "grayscale(1) contrast(1.08) brightness(1.04)" }}
+              style={{ filter: PHOTO_DUOTONE }}
             />
             <circle cx={n.x} cy={n.y} r={R} fill={n.color} style={{ mixBlendMode: "soft-light" }} opacity={0.45} />
           </g>
@@ -278,7 +279,7 @@ export function BenchList({ lineup, color, onSelect, league }: { lineup: TeamLin
     </button>
   );
   return (
-    <div>
+    <PhotoGroup names={lineup.bench.map((p) => p.name)}>
       <div className="mb-1 flex items-center justify-between px-2 text-2xs font-medium text-fg-4">
         <span>Substitutes{lineup.coach ? ` · Coach ${lineup.coach}` : ""}</span>
         <Link href={`/team?id=${lineup.team.id}&lg=${league}`} className="hover:text-fg">
@@ -294,6 +295,6 @@ export function BenchList({ lineup, color, onSelect, league }: { lineup: TeamLin
           </button>
         </>
       )}
-    </div>
+    </PhotoGroup>
   );
 }

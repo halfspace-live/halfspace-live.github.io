@@ -7,7 +7,9 @@ import { TeamLogo } from "@/components/ui/TeamLogo";
 import { LocalTime } from "@/components/match/LocalTime";
 import { CompLogo } from "@/components/ui/CompLogo";
 import { isRedundantNote } from "@/lib/espn/competitions";
+import { storiesOf } from "@/lib/espn/stories";
 import { ScoreRoll } from "./ScoreRoll";
+import { StoryChip } from "./StoryChip";
 
 export const espnMatchHref = (id: string) => `/match?id=${id}`;
 
@@ -58,6 +60,7 @@ export function LiveMatchRow({ m, index = 0, flash, showLeague }: { m: MatchCard
   const pens = m.home.shootout != null || m.away.shootout != null;
   // Drop notes that repeat the competition or the shoot-out line shown below.
   const note = m.note && !isRedundantNote(m.note, m.league) && !(pens && /penalt/i.test(m.note)) ? m.note : undefined;
+  const story = storiesOf(m, 1)[0];
   return (
     <motion.div
       initial={{ opacity: 0, y: 4 }}
@@ -69,7 +72,7 @@ export function LiveMatchRow({ m, index = 0, flash, showLeague }: { m: MatchCard
         href={espnMatchHref(m.id)}
         className={clsx(
           "group relative grid min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 transition-colors duration-100 hover:bg-hover",
-          "grid-cols-[54px_1fr_60px_1fr] sm:grid-cols-[64px_1fr_76px_1fr_minmax(0,160px)]",
+          "grid-cols-[54px_1fr_60px_1fr] sm:grid-cols-[64px_1fr_76px_1fr_minmax(0,180px)]",
         )}
       >
         <span className="flex flex-col leading-tight">
@@ -120,8 +123,9 @@ export function LiveMatchRow({ m, index = 0, flash, showLeague }: { m: MatchCard
           <Card red={reds("away")} />
         </span>
         {showLeague && (
-          <span className="col-span-3 col-start-2 -mt-1.5 truncate text-center text-[10px] text-fg-4 sm:hidden">
-            {[showLeague, note].filter(Boolean).join(" · ")}
+          <span className="col-span-3 col-start-2 -mt-1.5 flex min-w-0 items-center justify-center gap-1.5 text-[10px] text-fg-4 sm:hidden">
+            <span className="truncate">{[showLeague, note].filter(Boolean).join(" · ")}</span>
+            {story && <StoryChip s={story} />}
           </span>
         )}
         <span className="hidden min-w-0 flex-col items-end gap-0.5 text-[11px] leading-[14px] text-fg-4 sm:flex">
@@ -133,16 +137,21 @@ export function LiveMatchRow({ m, index = 0, flash, showLeague }: { m: MatchCard
               </span>
             </span>
           )}
-          {pens ? (
-            <span className="tnum">
-              Pens {m.home.shootout ?? 0}–{m.away.shootout ?? 0}
+          {(story || pens || goals.length > 0) && (
+            <span className="flex max-w-full min-w-0 items-center gap-1.5">
+              {story && <StoryChip s={story} />}
+              {pens ? (
+                <span className="tnum shrink-0">
+                  Pens {m.home.shootout ?? 0}–{m.away.shootout ?? 0}
+                </span>
+              ) : goals.length > 0 ? (
+                <span className="min-w-0 truncate" title={m.events.filter((e) => e.type !== "yellow" && e.type !== "red").map((e) => `${e.player} ${e.minute}`).join(", ")}>
+                  {goals.slice(0, story ? 1 : 2).map((e) => `${(e.player ?? "").split(" ").slice(-1)[0]} ${e.minute}`).join(", ")}
+                  {goals.length > (story ? 1 : 2) && ` +${goals.length - (story ? 1 : 2)}`}
+                </span>
+              ) : null}
             </span>
-          ) : goals.length > 0 ? (
-            <span className="max-w-full truncate" title={m.events.filter((e) => e.type !== "yellow" && e.type !== "red").map((e) => `${e.player} ${e.minute}`).join(", ")}>
-              {goals.slice(0, 2).map((e) => `${(e.player ?? "").split(" ").slice(-1)[0]} ${e.minute}`).join(", ")}
-              {goals.length > 2 && ` +${goals.length - 2}`}
-            </span>
-          ) : null}
+          )}
         </span>
       </Link>
       <AnimatePresence>{flash && <motion.span key="sweep" className="goal-sweep" exit={{ opacity: 0 }} />}</AnimatePresence>

@@ -31,8 +31,12 @@ const ok = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'} $
     const body = await p.locator('main').innerText();
     const hasHero = /LIVE|NEXT UP|RESULT/.test(body) && /Top matches/.test(body);
     ok('home shows hero + top matches (or empty state)', hasHero || /No matches/.test(body), body.slice(0, 80).replace(/\n/g, ' '));
-    const rows = await p.locator('main .panel a[href*="match"]').count();
+    const rows = await p.locator('main [data-top-matches] a[href*="match"]').count();
     ok('top matches capped at 8 before Show more', rows <= 8, String(rows));
+    const feed = await p.locator('main section[aria-label="Real-time feed"]').count();
+    ok('real-time feed renders', feed === 1 || /No matches/.test(body), String(feed));
+    const stats = await p.locator('main header').first().innerText().catch(() => '');
+    ok('today header shows live counters', /match/.test(stats) || /No matches/.test(body), stats.slice(0, 60).replace(/\n/g, ' '));
     await p.click('a[aria-label="Next day"]');
     await p.waitForURL(/date=/, { timeout: 8000 });
     ok('day stepper moves a day', /date=\d{4}-\d{2}-\d{2}/.test(path()), path());
@@ -200,6 +204,21 @@ const ok = (name, cond, extra = '') => results.push(`${cond ? 'PASS' : 'FAIL'} $
     await m.waitForURL(/studio/, { timeout: 8000 });
     const closed = await m.locator('button[aria-label="Close menu"]').waitFor({ state: 'detached', timeout: 4000 }).then(() => true, () => false);
     ok('mobile drawer navigates + closes', closed);
+  });
+
+  await step('mobile dock', async () => {
+    const mctx = await b.newContext({ ...devices['iPhone 14'] });
+    await routeEspn(mctx);
+    const m = await mctx.newPage();
+    m.on('pageerror', (e) => errs.push('dock ' + e.message));
+    await m.goto(BASE + '/', { waitUntil: 'networkidle' });
+    ok('dock visible on phones', await m.locator('nav[aria-label="Quick navigation"]').isVisible());
+    await m.locator('[data-dock="leagues"]').click();
+    await m.waitForURL(/competitions/, { timeout: 8000 });
+    ok('dock navigates to leagues', /competitions/.test(m.url()));
+    await m.locator('[data-dock="search"]').click();
+    ok('dock opens search', await m.locator('[cmdk-input]').isVisible({ timeout: 3000 }).catch(() => false));
+    await mctx.close();
   });
 
   ok('no runtime errors', errs.length === 0, errs.slice(0, 4).join(' | '));

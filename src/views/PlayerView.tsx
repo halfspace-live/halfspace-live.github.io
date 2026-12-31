@@ -14,6 +14,7 @@ import { CountUp } from "@/components/ui/CountUp";
 import { onColor } from "@/components/matchcentre/colors";
 import { usePlayerPhoto, yearOf } from "@/lib/photos";
 import { PhotoCredit } from "@/components/ui/PhotoCredit";
+import { PHOTO_GRADE, photoCrop } from "@/components/ui/PlayerPhoto";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -71,9 +72,11 @@ function Portrait({ name, year, number, color }: { name: string; year?: number; 
             alt={name}
             referrerPolicy="no-referrer"
             onLoad={() => setOk(true)}
-            className={clsx("h-full w-full object-cover object-[50%_15%] transition-opacity duration-500", ok ? "opacity-100" : "opacity-0")}
+            className={clsx("h-full w-full object-cover transition-opacity duration-500", ok ? "opacity-100" : "opacity-0")}
+            style={{ objectPosition: photoCrop(photo).pos, transform: `scale(${1 + (photoCrop(photo).scale - 1) * 0.5})`, transformOrigin: photoCrop(photo).pos, filter: PHOTO_GRADE }}
           />
         )}
+        {photo && ok && <span className="pointer-events-none absolute inset-0" style={{ background: `linear-gradient(to top, color-mix(in oklab, ${color} 45%, transparent), transparent 50%)` }} />}
         {number && (
           <span className="tnum absolute right-2 bottom-2 rounded-md px-1.5 py-0.5 text-sm font-bold" style={{ background: color, color: onColor(color) }}>
             {number}

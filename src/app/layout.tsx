@@ -7,9 +7,27 @@ import { getAllLeagues } from "@/lib/data/repo";
 import { CURRENT_SEASON } from "@/lib/data/leagues";
 import { teamBySlug } from "@/lib/data/teams";
 
+const SITE_URL = process.env.SITE_URL || "https://prateekbharadwaj1998.github.io/dashboard";
+const BASE = process.env.BASE_PATH ?? "";
+const DESCRIPTION = "Live football for everyone: real-time scores from 220+ competitions, the story of every match in plain words, line-ups, player ratings and free stream overlays.";
+
 export const metadata: Metadata = {
-  title: { default: "Halfspace — Live football", template: "%s · Halfspace" },
-  description: "Live scores, line-ups, player ratings and stream overlays for 220+ competitions worldwide.",
+  metadataBase: new URL(SITE_URL.endsWith("/") ? SITE_URL : `${SITE_URL}/`),
+  title: { default: "Halfspace — Live football, made for everyone", template: "%s · Halfspace" },
+  description: DESCRIPTION,
+  applicationName: "Halfspace",
+  keywords: ["live football", "live scores", "soccer", "match centre", "line-ups", "player ratings", "stream overlay"],
+  manifest: `${BASE}/manifest.webmanifest`,
+  icons: { icon: `${BASE}/icon.svg`, apple: `${BASE}/apple-touch-icon.png` },
+  openGraph: {
+    type: "website",
+    siteName: "Halfspace",
+    title: "Halfspace — Live football, made for everyone",
+    description: DESCRIPTION,
+    url: "./",
+    images: [{ url: "og.png", width: 1200, height: 630, alt: "Halfspace: live football dashboard" }],
+  },
+  twitter: { card: "summary_large_image", title: "Halfspace — Live football, made for everyone", description: DESCRIPTION, images: ["og.png"] },
 };
 
 export const viewport: Viewport = {

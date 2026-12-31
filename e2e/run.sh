@@ -2,11 +2,11 @@
 # Serves the static export exactly like GitHub Pages (under BASE_PATH) and runs the e2e suite.
 #   BASE_PATH=/dashboard npm run build:static && BASE_PATH=/dashboard npm run e2e
 set -euo pipefail
-BASE_PATH="${BASE_PATH:-/dashboard}"
+BASE_PATH="${BASE_PATH-/dashboard}" # empty = served from the root (custom domain)
 PORT="${E2E_PORT:-3200}"
 SITE="$(mktemp -d)"
-mkdir -p "$SITE$(dirname "$BASE_PATH")"
-cp -r out "$SITE$BASE_PATH"
+mkdir -p "$SITE$BASE_PATH"
+cp -r out/. "$SITE$BASE_PATH/"
 python3 -m http.server "$PORT" --directory "$SITE" > /dev/null 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null; rm -rf "$SITE"' EXIT

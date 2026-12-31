@@ -9,7 +9,7 @@ import { compBySlug } from "@/lib/espn/competitions";
 import { Panel } from "@/components/ui/Panel";
 import { TeamLogo } from "@/components/ui/TeamLogo";
 import { InfoTip } from "@/components/ui/InfoTip";
-import { PlayerPhoto } from "@/components/ui/PlayerPhoto";
+import { PhotoGroup, PlayerPhoto } from "@/components/ui/PlayerPhoto";
 import { LocalTime } from "@/components/match/LocalTime";
 import { Momentum, MomentumTitle } from "./Momentum";
 import { TopStats } from "./TopStats";
@@ -200,6 +200,7 @@ function TopRated({ d, onSelect }: { d: MatchDetail; onSelect: (p: LineupPlayer)
       subtitle="HS Rating · beta"
       pad={false}
     >
+      <PhotoGroup names={list.map((x) => x.p.name)}>
       <div className="px-2 pb-2">
         {list.map(({ p, l }) => (
           <button key={p.id} onClick={() => onSelect(p)} className="flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 text-left hover:bg-hover">
@@ -214,6 +215,7 @@ function TopRated({ d, onSelect }: { d: MatchDetail; onSelect: (p: LineupPlayer)
           </button>
         ))}
       </div>
+      </PhotoGroup>
     </Panel>
   );
 }

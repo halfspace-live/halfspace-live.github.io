@@ -26,10 +26,27 @@ jobs:
     timeout-minutes: 30
     env:
       NEXT_TELEMETRY_DISABLED: "1"
-      # Project sites live under /<repo>/; a <owner>.github.io repo is served at the root.
-      BASE_PATH: ${{ github.event.repository.name == format('{0}.github.io', github.repository_owner) && '' || format('/{0}', github.event.repository.name) }}
+      # Optional custom domain (Settings → Secrets and variables → Actions → Variables → PAGES_DOMAIN,
+      # e.g. "halfspace.live"). When set the site is served from the domain root.
+      PAGES_DOMAIN: ${{ vars.PAGES_DOMAIN }}
     steps:
       - uses: actions/checkout@v5
+
+      - name: Resolve site URL
+        run: |
+          owner="${{ github.repository_owner }}"
+          repo="${{ github.event.repository.name }}"
+          if [ -n "$PAGES_DOMAIN" ]; then
+            base=""; url="https://$PAGES_DOMAIN"
+          elif [ "$repo" = "$owner.github.io" ]; then
+            base=""; url="https://$owner.github.io"
+          else
+            # Project sites live under /<repo>/
+            base="/$repo"; url="https://$owner.github.io/$repo"
+          fi
+          echo "BASE_PATH=$base" >> "$GITHUB_ENV"
+          echo "SITE_URL=$url" >> "$GITHUB_ENV"
+          echo "Site: $url (base path: '${base}')"
 
       - uses: actions/setup-node@v5
         with:
@@ -55,6 +72,7 @@ jobs:
           rm -rf .next out
           npm run build
           touch out/.nojekyll
+          if [ -n "$PAGES_DOMAIN" ]; then echo "$PAGES_DOMAIN" > out/CNAME; fi
           echo "Exported $(find out -name '*.html' | wc -l) pages"
           grep -o '"sources":\[[^]]*\]' out/data/2026-27/epl.json | head -1
 

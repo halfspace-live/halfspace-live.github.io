@@ -1,33 +1,84 @@
-# Halfspace
+<p align="center">
+  <img src="docs/screenshots/social-card.png" alt="Halfspace: live football, made for everyone" width="100%">
+</p>
 
-A live football app for fans and streamers. It covers 220+ competitions worldwide: top leagues, European cups, the World Cup and qualifiers, the Nations League, the Euros, Copa América, friendlies, MLS, the Saudi Pro League, the Indian Super League and more.
+<h1 align="center">Halfspace</h1>
 
-It shows real-time scores, line-ups on a pitch, player ratings, squads and player profiles, in a Linear-style interface with motion on every chart.
+<p align="center">
+  <b>Live football, made for everyone.</b><br>
+  Real-time scores from 220+ competitions, the story of every match in plain words, line-ups, player ratings and free stream overlays.
+</p>
 
-**Live preview:** https://prateekbharadwaj1998.github.io/dashboard/
+<p align="center">
+  <a href="https://prateekbharadwaj1998.github.io/dashboard/"><b>Open the live site →</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/prateekbharadwaj1998/dashboard/actions/workflows/pages.yml"><img alt="Build, test and deploy" src="https://github.com/prateekbharadwaj1998/dashboard/actions/workflows/pages.yml/badge.svg"></a>
+</p>
 
-## What makes it different
+---
 
-- **Real-time with no backend.** The browser polls ESPN's public, CORS-enabled API: every 20 s while games are live, every 15 s on a live match page. It pauses when the tab is hidden and backs off on errors.
-- **Streamer studio (`/studio`).** Free OBS / Streamlabs browser-source overlays with transparent backgrounds that update every 10 s:
-  - a scorebug with an animated goal banner;
-  - a live ticker;
-  - a league table.
-- **Glance mode (`B`).** A plain spreadsheet-style score list for work. The tab title carries the live score.
-- **HS Rating (beta).** Our own transparent 0–10 rating built from public match stats. Tap any player to see the line-by-line breakdown. It is not an official rating.
-- **Pulse.** A momentum chart built from live commentary: shots, corners and set pieces. It is honestly labelled "Not xG".
-- **Real player photos.** Freely licensed photos from Wikipedia and Wikimedia Commons, credited on every page that shows them. They appear in line-ups on the pitch, player profiles, squads and top-scorer lists.
-  - **Matching:** a page only counts if it describes a footballer, and the birth year must match whenever we know it. Retired namesakes are rejected, so the wrong person is never shown.
-  - **Fallback:** players with no free photo show initials. ESPN publishes no football headshots.
-- **Goal alerts.** Opt-in browser notifications while the tab is open, filtered to the teams you follow.
+## Why it exists
+
+Most football apps are built for people who already follow football: dense tables, jargon, twenty numbers per match. Halfspace is designed so that someone who has never watched a game can open it and understand what is happening right now, while still giving fans and streamers the depth they expect.
+
+- **One sentence first.** The home page opens with "3 matches are live right now. The big one: …", animated counters and a single hero match.
+- **Match stories, not just scores.** Every game gets plain-language tags such as *Comeback*, *Late drama*, *Goal fest*, *Upset*, *Red card* or *Final*, computed by replaying the goal sequence.
+- **A real-time feed.** Goals, red cards and results appear as they happen, across the day's biggest matches.
+- **Depth on tap.** A match centre with key events, a minute-by-minute momentum chart, team stats, line-ups on a pitch with ratings, commentary, table and form.
+- **Made for streamers.** Free transparent OBS overlays (scorebug, ticker, table) that update by themselves.
+
+## Highlights
+
+| | |
+| --- | --- |
+| ![Home: what's happening, top matches with story tags and a live feed](docs/screenshots/home.png) | ![Match centre: hero with story tags, key events, momentum, ratings and table](docs/screenshots/match-centre.png) |
+| <p align="center"><img src="docs/screenshots/home-phone.png" width="300" alt="Home on a phone with the floating dock"></p> | <p align="center"><img src="docs/screenshots/match-phone.png" width="300" alt="Match centre on a phone"></p> |
+
+## What I built
+
+- **Real-time with no backend.** A static site (Next.js static export on GitHub Pages) that polls ESPN's public, CORS-enabled API straight from the browser. Polling adapts to match state (20 s live, 60 s near kick-off, 5 min otherwise), pauses in hidden tabs, backs off exponentially and shares one cache between components.
+- **Ranking what matters.** An importance score (competition tier, round, big clubs, followed teams, live drama, kick-off timing) picks the hero and the top 8 from up to 500 matches a day. Stale fixtures that never updated are left out.
+- **Interaction design.**
+  - A floating dock on phones that hides while you scroll.
+  - Tabs that respond on pointer-down and keep their URL in sync with `history.replaceState`.
+  - Keyboard control throughout (`⌘K`, arrows, `1`–`9`).
+  - Motion on every chart and score, all of it respecting `prefers-reduced-motion`.
+- **Momentum chart.** Built from live commentary: one bar per minute on a fixed 0–90' axis, an event lane for goals and red cards, a "now" marker, and scrubbing to read any minute. A sentence underneath says who is on top.
+- **Readable team colours.** Kits are compared in the OKLab colour space; when two clash, the away side falls back to its second kit, then to a neutral colour, and every colour is clamped for legibility in both themes.
+- **Even player photos.** Freely licensed photos from Wikipedia and Wikimedia Commons.
+  - **Matching:** a page must describe a footballer and the birth year must match when known, so a namesake is never shown.
+  - **Consistency:** only upright portrait images are used, with one face-anchored crop and colour grade everywhere.
+  - **Fallback:** each list decides once whether it has enough photos; below that, every avatar in the list is the same silhouette instead of a patchwork.
+- **Quality gate on every deploy.** Each push and each hourly rebuild runs the data checks, both builds and a Playwright bug bash (40+ interaction checks plus a crawl of every page at desktop, tablet and phone sizes) before anything is published.
+
+## Tech stack
+
+**Next.js 16** (App Router, static export) · **React 19** · **TypeScript** · **Tailwind CSS v4** · **Motion** · **cmdk** · **lucide** · **Playwright** · **GitHub Actions + Pages** · data from the **ESPN public API**, **openfootball** and **Wikimedia Commons**
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[Next.js app<br/>React 19 + Motion] --> Cache[Shared fetch cache<br/>adaptive polling]
+  end
+  Cache -->|scores, line-ups, commentary| ESPN[(ESPN public API)]
+  UI -->|player photos| WM[(Wikipedia / Wikimedia)]
+  subgraph CI[GitHub Actions, every push + hourly]
+    Cat[Competition catalogue] --> Build[Static export]
+    OF[(openfootball)] --> Build
+    Build --> E2E[Playwright bug bash] --> Pages[GitHub Pages]
+  end
+  Pages --> UI
+```
+
+Coverage includes the top leagues, European cups, the World Cup and qualifiers, the Nations League, the Euros, Copa América, friendlies, MLS, the Saudi Pro League, the Indian Super League and more.
 
 ## Screens
 
 | Route | What it shows |
 | --- | --- |
-| `/` | Home. One hero card: the live match that matters most, or else the next big kick-off or the result of the day. Below it: chips for the other live games, then the top 8 matches ranked by importance, with **Show more**. |
+| `/` | Home. A header that says what's happening in one sentence with live counters; one hero card (the live match that matters most, else the next big kick-off or the result of the day); the top 8 matches grouped Live / Upcoming / Results with story tags; a real-time feed of goals, red cards and results. |
 | `/matches` | Every match on a day across all competitions, with a date strip, Live/Upcoming/Finished filters and competition groups |
-| `/match?id=` | Match centre: hero, timeline, Pulse, line-ups on a pitch with ratings, team stats, live commentary, table, form |
+| `/match?id=` | Match centre: hero with story tags, key events, momentum, line-ups on a pitch with ratings, team stats, live commentary, table, form |
 | `/competition?lg=` | Monthly fixtures and results, table (all groups), top scorers and assists |
 | `/team?id=` | Fixtures, results in every competition, squad (age, nationality, appearances, goals, assists, cards), table position |
 | `/player?id=` | Bio (age, height, nationality), season stats per competition, recent match log |
@@ -68,7 +119,7 @@ BASE_PATH=/dashboard npm run e2e            # bug-bash suite against ./out, serv
 
 The Pages workflow runs `verify`, both builds and the e2e suite on every push and every hourly rebuild. A failing check blocks the deploy.
 
-## Live preview (GitHub Pages)
+## Deploy: GitHub Pages and a custom domain
 
 `.github/workflows/pages.yml` builds and deploys the site on every push to the default branch, and again **every hour**, so new results and live scores keep arriving without a commit. The runner has open internet access, so each build includes openfootball's latest data and the ESPN live overlay. The URL is shown on the workflow run and under *Deployments*: `https://<owner>.github.io/<repo>/`.
 
@@ -79,6 +130,8 @@ The same code runs in two modes:
 | Pages | Pre-rendered and refreshed in the background (ISR) | Pre-rendered at build time |
 | Data API | `/data/{season}/{league}.json` plus the request-time `/api/*` routes | `/data/{season}/{league}.json` as plain files |
 | Live scores | Browser polls ESPN directly (15–20 s while live) | Same: browser polls ESPN directly |
+
+**Custom domain.** Set a repository variable `PAGES_DOMAIN` (Settings → Secrets and variables → Actions → Variables), for example `halfspace.live`. The workflow then builds for the domain root, writes `CNAME` into the export and sets the canonical and social-preview URLs to the domain. Point DNS at GitHub Pages (`A` records to GitHub's Pages IPs, or a `CNAME` for a `www` subdomain to `<owner>.github.io`) and add the domain under Settings → Pages.
 
 **URLs:**
 - The current season is unprefixed: `/league/epl`, `/team/arsenal`.
@@ -166,13 +219,13 @@ If a kick-off has passed but no feed has a result yet, the match shows as **awai
 
 Branding (name, logo, league marks) is original. Club colours are used only as identity accents.
 
-## Screenshots
+## More screenshots
 
 | | |
 | --- | --- |
-| ![Live matches](docs/screenshots/live-home.png) | ![Match centre](docs/screenshots/match-centre.png) |
+| ![Live matches](docs/screenshots/live-home.png) | ![Match centre](docs/screenshots/match.png) |
 | ![Line-ups on the pitch](docs/screenshots/lineups-pitch.png) | ![Team](docs/screenshots/club.png) |
 | ![Player](docs/screenshots/player.png) | ![Streamer studio](docs/screenshots/studio.png) |
 | ![League overview](docs/screenshots/league.png) | ![Season race](docs/screenshots/league-race.png) |
 | ![Insights](docs/screenshots/stats2.png) | ![Team](docs/screenshots/team.png) |
-| ![Match](docs/screenshots/match.png) | ![Light theme](docs/screenshots/light.png) |
+| ![Compare](docs/screenshots/compare.png) | ![Light theme](docs/screenshots/light.png) |

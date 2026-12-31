@@ -16,7 +16,7 @@ import { PageSkeleton } from "@/components/ui/PageSkeleton";
 import { MiniTable } from "./MatchCentre";
 import { Tabs, TabPanels, useUrlTab } from "@/components/ui/Tabs";
 import { usePinnedComps } from "@/lib/follow";
-import { PlayerPhoto } from "@/components/ui/PlayerPhoto";
+import { PhotoGroup, PlayerPhoto } from "@/components/ui/PlayerPhoto";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 type Tab = "matches" | "table" | "stats";
@@ -114,6 +114,7 @@ function Leaders({ slug }: { slug: string }) {
     <div className="grid gap-4 md:grid-cols-2">
       {cats.map((c) => (
         <Panel key={c.name} title={`Top ${String(c.displayName).toLowerCase()}`} pad={false}>
+          <PhotoGroup names={(c.leaders ?? []).slice(0, 15).map((l: any) => l.athlete?.displayName ?? "")}>
           <ol className="px-2 pb-2">
             {(c.leaders ?? []).slice(0, 15).map((l: any, i: number) => {
               const a = l.athlete ?? {};
@@ -139,6 +140,7 @@ function Leaders({ slug }: { slug: string }) {
               );
             })}
           </ol>
+          </PhotoGroup>
         </Panel>
       ))}
     </div>

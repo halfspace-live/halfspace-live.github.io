@@ -375,3 +375,15 @@ kbd,
   background-size: 24px 24px;
   background-position: 0 0, 0 12px, 12px -12px, -12px 0;
 }
+
+/* live feed: newly arrived items glow once */
+.feed-fresh {
+  animation: feed-fresh 2.4s ease-out;
+}
+@keyframes feed-fresh {
+  0% { background: color-mix(in oklab, var(--win) 22%, transparent); }
+  100% { background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .feed-fresh { animation: none; }
+}

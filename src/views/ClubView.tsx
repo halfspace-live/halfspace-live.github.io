@@ -14,7 +14,7 @@ import { Panel } from "@/components/ui/Panel";
 import { PageSkeleton } from "@/components/ui/PageSkeleton";
 import { MiniTable } from "./MatchCentre";
 import { Tabs, TabPanels, useUrlTab } from "@/components/ui/Tabs";
-import { PlayerPhoto } from "@/components/ui/PlayerPhoto";
+import { PhotoGroup, PlayerPhoto } from "@/components/ui/PlayerPhoto";
 import { PhotoCredit } from "@/components/ui/PhotoCredit";
 import { yearOf } from "@/lib/photos";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -125,6 +125,7 @@ function Squad({ players, league, color }: { players: SquadPlayer[]; league: str
     </div>
   );
   return (
+    <PhotoGroup names={players.map((p) => p.name)}>
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-5 text-sm">
@@ -155,6 +156,7 @@ function Squad({ players, league, color }: { players: SquadPlayer[]; league: str
       )}
       <p className="text-2xs text-fg-4">Season stats are for this competition. <PhotoCredit /></p>
     </div>
+    </PhotoGroup>
   );
 }
 
@@ -294,6 +296,7 @@ export function ClubView() {
           <div className="space-y-4">
             {squad.length > 0 && (
               <Panel title="Top scorers" pad={false}>
+                <PhotoGroup names={[...squad].sort((a, b) => b.goals - a.goals || b.assists - a.assists).slice(0, 5).map((p) => p.name)}>
                 <div className="px-2 pb-2">
                   {[...squad].sort((a, b) => b.goals - a.goals || b.assists - a.assists).slice(0, 5).map((p) => (
                     <Link key={p.id} href={`/player?id=${p.id}&lg=${lg}`} className="flex h-10 items-center gap-2.5 rounded-md px-2 hover:bg-hover">
@@ -304,6 +307,7 @@ export function ClubView() {
                     </Link>
                   ))}
                 </div>
+                </PhotoGroup>
               </Panel>
             )}
             {myGroup && (
