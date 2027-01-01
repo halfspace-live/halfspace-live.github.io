@@ -101,8 +101,11 @@ export function PlayerPhoto({
   const idx = useCutouts();
   const cut = id && idx ? idx[id] : undefined;
   const mode: PhotoMode | null = group ? group.mode : idx === null ? null : cut ? "cutout" : "photo";
-  const looked = usePlayerPhoto(mode === "photo" ? name : undefined, year);
-  const photo = mode === "photo" ? looked : null;
+  // In a cutout group, a player without a cutout falls back to their free
+  // photo (same crop and grade), and only then to the silhouette.
+  const wantPhoto = mode === "photo" || (mode === "cutout" && idx !== null && !cut);
+  const looked = usePlayerPhoto(wantPhoto ? name : undefined, year);
+  const photo = wantPhoto ? looked : null;
   const cutout = mode === "cutout" ? cut : undefined;
   const [cutReady, setCutReady] = useState(false);
   const [loaded, setLoaded] = useState<string | null>(null);

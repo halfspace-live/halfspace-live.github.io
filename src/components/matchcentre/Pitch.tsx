@@ -85,10 +85,12 @@ function layout(lineups: TeamLineup[], colors: [string, string], vertical: boole
       return { x: along, y };
     };
     let order = 0;
-    if (gk) nodes.push({ p: gk, ...toXY(0.045, 0.5), color, side: lu.side, order: order++ });
+    // Phones (vertical pitch) use bigger nodes, so the keeper sits a little
+    // higher and the outfield rows spread to keep names and chips apart.
+    if (gk) nodes.push({ p: gk, ...toXY(vertical ? 0.058 : 0.045, 0.5), color, side: lu.side, order: order++ });
     const R = rows.length;
     rows.forEach((row, ri) => {
-      const depth = R === 1 ? 0.3 : 0.14 + (ri / (R - 1)) * 0.28;
+      const depth = R === 1 ? 0.3 : vertical ? 0.157 + (ri / (R - 1)) * 0.283 : 0.14 + (ri / (R - 1)) * 0.28;
       row.forEach((p, i) => {
         const n = row.length;
         let lat = (i + 1) / (n + 1);
@@ -141,7 +143,7 @@ function PitchLines({ vertical }: { vertical: boolean }) {
   );
 }
 
-function PlayerNode({ n, i, inView, onSelect, selected, maxX, mode }: { n: Node; i: number; inView: boolean; onSelect: (p: LineupPlayer) => void; selected: boolean; maxX: number; mode: PhotoMode | null }) {
+function PlayerNode({ n, i, inView, onSelect, selected, maxX, mode, R }: { n: Node; i: number; inView: boolean; onSelect: (p: LineupPlayer) => void; selected: boolean; maxX: number; mode: PhotoMode | null; R: number }) {
   const photos = mode === "photo" || mode === "cutout";
   const idx = useCutouts();
   const cut = mode === "cutout" ? idx?.[p_id(n)] : undefined;
@@ -151,11 +153,21 @@ function PlayerNode({ n, i, inView, onSelect, selected, maxX, mode }: { n: Node;
   const rs = ratingStyle(r);
   const fg = onColor(n.color);
   const name = p.last.length > 11 ? `${p.last.slice(0, 10)}…` : p.last;
-  const chipX = n.x + 5.8 > maxX ? n.x - 5.6 : n.x + 1.2; // keep the rating chip inside the pitch
-  const looked = usePlayerPhoto(mode === "photo" ? p.name : undefined);
-  const photo = mode === "photo" ? looked : null;
+  // Node size is fixed per orientation (never flips between photo / number);
+  // everything around the disc is placed relative to it.
+  const k = R / 2.35;
+  const chipW = 4.4;
+  const chipH = 2.3;
+  const chipX = n.x + R * 0.45 + chipW > maxX ? n.x - R * 0.45 - chipW : n.x + R * 0.45; // keep the rating chip inside the pitch
+  const chipY = n.y - R - chipH * 0.55;
+  const badge = 0.9 * Math.sqrt(k);
+  const bx = R * 0.98;
+  const by = R * 0.8;
+  // A player without a cutout in a cutout line-up shows their free photo instead.
+  const wantPhoto = mode === "photo" || (mode === "cutout" && !cut);
+  const looked = usePlayerPhoto(wantPhoto ? p.name : undefined);
+  const photo = wantPhoto ? looked : null;
   const clipId = `pc-${n.side}-${p.id}`;
-  const R = 2.35; // constant node size — never flips between photo / number
   const crop = photo ? photoCrop(photo) : null;
   const zoom = crop ? crop.scale + 0.15 : 1;
   return (
@@ -207,47 +219,49 @@ function PlayerNode({ n, i, inView, onSelect, selected, maxX, mode }: { n: Node;
           <clipPath id={clipId}>
             <circle cx={n.x} cy={n.y} r={R - 0.1} />
           </clipPath>
-          <circle cx={n.x} cy={n.y - 0.45} r={0.85} fill="var(--text-quaternary)" />
-          <path d={`M ${n.x - 1.8} ${n.y + R} c 0 -1.5 0.8 -2.4 1.8 -2.4 s 1.8 0.9 1.8 2.4 z`} fill="var(--text-quaternary)" />
+          <circle cx={n.x} cy={n.y - 0.45 * k} r={0.85 * k} fill="var(--text-quaternary)" />
+          <path d={`M ${n.x - 1.8 * k} ${n.y + R} c 0 ${-1.5 * k} ${0.8 * k} ${-2.4 * k} ${1.8 * k} ${-2.4 * k} s ${1.8 * k} ${0.9 * k} ${1.8 * k} ${2.4 * k} z`} fill="var(--text-quaternary)" />
         </g>
       ) : (
-        <text x={n.x} y={n.y} dy="0.36em" textAnchor="middle" fontSize={1.95} fontWeight={700} fill={fg} className="tnum">
+        <text x={n.x} y={n.y} dy="0.36em" textAnchor="middle" fontSize={1.95 * k} fontWeight={700} fill={fg} className="tnum">
           {p.jersey}
         </text>
       )}
       <circle cx={n.x} cy={n.y} r={R - 0.08} fill="none" stroke={n.color} strokeWidth={photo || photos ? 0.32 : 0.18} strokeOpacity={photo || photos ? 0.9 : 0.4} />
       {selected && <circle cx={n.x} cy={n.y} r={R + 0.35} fill="none" stroke="var(--text-primary)" strokeWidth={0.35} />}
-      <text x={Math.min(maxX - 5.5, Math.max(5.5, n.x))} y={n.y + 4.6} textAnchor="middle" fontSize={1.75} fontWeight={500} fill="var(--text-primary)" style={{ paintOrder: "stroke", stroke: "var(--pitch-text-stroke)", strokeWidth: 0.45 }}>
+      <text x={Math.min(maxX - 5.5, Math.max(5.5, n.x))} y={n.y + R + 1.9} textAnchor="middle" fontSize={1.75} fontWeight={500} fill="var(--text-primary)" style={{ paintOrder: "stroke", stroke: "var(--pitch-text-stroke)", strokeWidth: 0.45 }}>
         {photos && p.jersey ? `${p.jersey} ` : ""}
         {name}
       </text>
       {r != null && (
         <g>
-          <rect x={chipX} y={n.y - 4.2} width={4.4} height={2.3} rx={0.5} fill={rs.bg} />
-          <text x={chipX + 2.2} y={n.y - 3.05} dy="0.36em" textAnchor="middle" fontSize={1.55} fontWeight={700} fill={rs.fg} className="tnum">
+          <rect x={chipX} y={chipY} width={chipW} height={chipH} rx={0.5} fill={rs.bg} stroke="var(--pitch-text-stroke)" strokeWidth={0.2} />
+          <text x={chipX + chipW / 2} y={chipY + chipH / 2} dy="0.36em" textAnchor="middle" fontSize={1.55} fontWeight={700} fill={rs.fg} className="tnum">
             {r.toFixed(1)}
           </text>
         </g>
       )}
-      {p.motm && <text x={n.x - 3.9} y={n.y - 2.4} fontSize={2} fill="#f5c84c">★</text>}
+      {p.motm && <text x={n.x - R - 1.6} y={n.y - R + 0.2} fontSize={2} fill="#f5c84c">★</text>}
       {goals > 0 && (
         <g>
-          <circle cx={n.x - 2.3} cy={n.y + 1.9} r={0.9} fill="#fff" stroke="#08090a" strokeWidth={0.2} />
-          <circle cx={n.x - 2.3} cy={n.y + 1.9} r={0.32} fill="#08090a" />
+          <circle cx={n.x - bx} cy={n.y + by} r={badge} fill="#fff" stroke="#08090a" strokeWidth={0.2} />
+          <circle cx={n.x - bx} cy={n.y + by} r={badge * 0.36} fill="#08090a" />
           {goals > 1 && (
-            <text x={n.x - 3.4} y={n.y + 2.5} fontSize={1.4} fill="var(--text-primary)" textAnchor="end">
+            <text x={n.x - bx - badge - 0.2} y={n.y + by + 0.55} fontSize={1.4} fill="var(--text-primary)" textAnchor="end">
               {goals}
             </text>
           )}
         </g>
       )}
       {(p.stats.YC > 0 || p.stats.RC > 0) && (
-        <rect x={n.x - 3.3} y={n.y - 2.3} width={1.1} height={1.55} rx={0.2} fill={p.stats.RC > 0 ? "#E5484D" : "#F5C84C"} />
+        <rect x={n.x - R - 1.2} y={n.y - R + 0.1} width={1.1} height={1.55} rx={0.2} fill={p.stats.RC > 0 ? "#E5484D" : "#F5C84C"} />
       )}
       {p.subbedOut != null && (
         <g>
-          <circle cx={n.x + 2.3} cy={n.y + 1.9} r={0.9} fill="var(--loss)" />
-          <path d={`M ${n.x + 2.3} ${n.y + 1.45} v 0.9 m -0.4 -0.38 l 0.4 0.4 l 0.4 -0.4`} stroke="#fff" strokeWidth={0.22} fill="none" />
+          <circle cx={n.x + bx} cy={n.y + by} r={badge} fill="var(--loss)" />
+          <g transform={`translate(${n.x + bx} ${n.y + by}) scale(${badge / 0.9})`}>
+            <path d="M 0 -0.45 v 0.9 m -0.4 -0.38 l 0.4 0.4 l 0.4 -0.4" stroke="#fff" strokeWidth={0.22} fill="none" />
+          </g>
         </g>
       )}
     </motion.g>
@@ -271,7 +285,7 @@ export function Pitch({ lineups, colors, onSelect, selectedId }: { lineups: Team
         <svg viewBox={vb} className="absolute inset-0 h-full w-full select-none" role="img" aria-label="Starting line-ups on the pitch">
           <PitchLines vertical={vertical} />
           {nodes.map((n, i) => (
-            <PlayerNode key={`${n.side}-${n.p.id}-${i}`} n={n} i={i} inView={inView} onSelect={onSelect} selected={selectedId === n.p.id} maxX={vertical ? 68 : 105} mode={mode} />
+            <PlayerNode key={`${n.side}-${n.p.id}-${i}`} n={n} i={i} inView={inView} onSelect={onSelect} selected={selectedId === n.p.id} maxX={vertical ? 68 : 105} mode={mode} R={vertical ? 3.25 : 2.6} />
           ))}
         </svg>
       </div>

@@ -7,6 +7,8 @@ part of one set.
 For each player in the configured leagues (ESPN rosters):
   1. find their Wikipedia article and lead image (strict matching: the article
      must describe a footballer and the birth year must match when known);
+     when the lead image fails a check below, try up to ALT_TRIES other
+     free-licence photos of the player from the same article;
   2. detect the face and its landmarks; reject group shots, profiles, tiny or
      tilted faces;
   3. rotate and scale so the eyes are level, the same distance apart and at the
@@ -39,6 +41,7 @@ import os
 import re
 import sys
 import time
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -53,6 +56,9 @@ ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer"
 WIKI_API = "https://en.wikipedia.org/w/api.php"
 DEFAULT_LEAGUES = "eng.1,esp.1,ger.1,ita.1,fra.1,por.1,ned.1,usa.1,ksa.1,eng.2"
 MISS_RETRY_DAYS = 21
+ALT_TRIES = 3  # other photos from the article to try when the lead image fails
+# File names that are rarely a portrait of the player.
+NOT_PORTRAIT = re.compile(r"logo|crest|badge|emblem|kit|shirt|jersey|stadium|arena|signature|autograph|map|flag|trophy|cup_final|squad|team|line-?up|statue|mural|banner|poster|stamp|card", re.I)
 FREE_LICENCE = re.compile(r"^(cc0|cc[- ]by|public domain|pd|attribution|gfdl|fal|copyrighted free use)", re.I)
 
 S = 256  # output size
@@ -230,6 +236,68 @@ def attributions(files: list[str]) -> dict[str, dict]:
     return out
 
 
+def ascii_lower(s: str) -> str:
+    return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
+
+
+def alt_photos(page: str, name: str, lead_file: str | None) -> list[dict]:
+    """Other free-licence photos of the player in their article, newest first.
+
+    Only JPEGs whose file name contains the player's surname, that don't look
+    like logos, kits, stadiums or team photos, and are at least 400px tall.
+    Group shots that slip through are rejected later by the face checks.
+    """
+    js = get_json(WIKI_API, {"action": "query", "format": "json", "formatversion": "2", "prop": "images", "imlimit": "50", "titles": page})
+    titles = [im["title"] for pg in (js or {}).get("query", {}).get("pages", []) for im in pg.get("images", [])]
+    parts = [t for t in re.split(r"[\s\-]+", ascii_lower(name)) if len(t) >= 3]
+    if not parts:
+        return []
+    surname = parts[-1]
+    lead = (lead_file or "").replace(" ", "_").lower()
+    keep = []
+    for t in titles:
+        base = t.split(":", 1)[-1]
+        nb = ascii_lower(base).replace(" ", "_")
+        if not nb.endswith((".jpg", ".jpeg")) or nb == lead or NOT_PORTRAIT.search(nb) or surname not in nb:
+            continue
+        keep.append(t)
+    if not keep:
+        return []
+    time.sleep(0.5)
+    js = get_json(
+        WIKI_API,
+        {
+            "action": "query",
+            "format": "json",
+            "formatversion": "2",
+            "prop": "imageinfo",
+            "iiprop": "url|size|extmetadata",
+            "iiurlwidth": "960",
+            "iiextmetadatafilter": "Artist|LicenseShortName|LicenseUrl",
+            "titles": "|".join(keep[:20]),
+        },
+    )
+    out = []
+    for pg in (js or {}).get("query", {}).get("pages", []):
+        ii = (pg.get("imageinfo") or [{}])[0]
+        md = ii.get("extmetadata", {})
+        lic = strip_html(md.get("LicenseShortName", {}).get("value", ""))
+        if not lic or not FREE_LICENCE.search(lic) or (ii.get("height") or 0) < 400:
+            continue
+        file = pg["title"].split(":", 1)[-1].replace(" ", "_")
+        years = [int(y) for y in re.findall(r"(?<!\d)(20[0-3]\d)(?!\d)", file)]
+        out.append(
+            {
+                "file": file,
+                "src": ii.get("thumburl") or ii.get("url"),
+                "a": {"a": strip_html(md.get("Artist", {}).get("value", ""))[:120], "l": lic, "lu": md.get("LicenseUrl", {}).get("value", "")},
+                "year": max(years) if years else 0,
+            }
+        )
+    out.sort(key=lambda x: -x["year"])
+    return out[:ALT_TRIES]
+
+
 # ---------------------------------------------------------------- imaging
 
 
@@ -384,6 +452,20 @@ def contact_sheet(paths: list[Path], cols=10, cell=72) -> bytes:
 # ---------------------------------------------------------------- main
 
 
+def fetch_and_process(proc, src: str):
+    """Download one image and run it through the processor: (image | None, reason)."""
+    try:
+        r = session.get(src, timeout=30)
+        if r.status_code == 429:
+            time.sleep(int(r.headers.get("retry-after") or 30))
+            return None, "rate-limited"
+        r.raise_for_status()
+        rgb = np.array(Image.open(io.BytesIO(r.content)).convert("RGB"))
+        return proc.process(rgb)
+    except Exception as e:  # noqa: BLE001
+        return None, f"error:{type(e).__name__}"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="photos-out")
@@ -408,6 +490,9 @@ def main():
         if e and e.get("v") == PIPE_VERSION and (out / e["f"]).exists():
             return False
         mm = state["miss"].get(pid)
+        # Players whose lead photo failed before alternates existed get one retry now.
+        if mm and not mm.get("alt") and mm.get("r") != "no-article-photo":
+            return True
         return not (mm and now - mm["t"] < MISS_RETRY_DAYS * 86400)
 
     todo = [p for p in players.values() if due(p["id"])][: args.max_new]
@@ -430,24 +515,31 @@ def main():
             log(f"time budget reached after {i} images; the next run continues")
             break
         a = attrib.get((f["file"] or "").replace(" ", "_"), {})
+        im, why, src_file = None, "", f["file"]
         if a.get("l") and not FREE_LICENCE.search(a["l"]):
-            state["miss"][pid] = {"t": now, "r": f"licence:{a['l']}"}
-            index.pop(pid, None)
-            reasons["licence"] = reasons.get("licence", 0) + 1
-            continue
-        try:
-            r = session.get(f["src"], timeout=30)
-            if r.status_code == 429:
-                time.sleep(int(r.headers.get("retry-after") or 30))
+            why = "licence"
+        else:
+            im, why = fetch_and_process(proc, f["src"])
+            if why == "rate-limited":
                 continue
-            r.raise_for_status()
-            rgb = np.array(Image.open(io.BytesIO(r.content)).convert("RGB"))
-            im, why = proc.process(rgb)
-        except Exception as e:  # noqa: BLE001
-            im, why = None, f"error:{type(e).__name__}"
+        tried_alt = False
+        if im is None:
+            # The lead image failed: try other photos of the player from the article.
+            try:
+                alts = alt_photos(f["page"], players[pid]["name"], f["file"])
+            except Exception:  # noqa: BLE001
+                alts = []
+            for alt in alts:
+                tried_alt = True
+                time.sleep(0.25)
+                im2, why2 = fetch_and_process(proc, alt["src"])
+                if im2 is not None:
+                    im, src_file, a = im2, alt["file"], alt["a"]
+                    why = "ok-alt"
+                    break
         reasons[why] = reasons.get(why, 0) + 1
         if im is None:
-            state["miss"][pid] = {"t": now, "r": why}
+            state["miss"][pid] = {"t": now, "r": why, "alt": True, "alts": tried_alt}
             # A cutout from an older pipeline version that no longer passes is dropped.
             old = index.pop(pid, None)
             if old and (out / old["f"]).exists():
@@ -456,7 +548,7 @@ def main():
             path = out / "p" / f"{pid}.webp"
             im.save(path, "WEBP", quality=82, method=6)
             made.append(path)
-            index[pid] = {"f": f"p/{pid}.webp", "n": players[pid]["name"], "page": f["page"], "file": f["file"], **a, "v": PIPE_VERSION}
+            index[pid] = {"f": f"p/{pid}.webp", "n": players[pid]["name"], "page": f["page"], "file": src_file, **a, "v": PIPE_VERSION}
             state["miss"].pop(pid, None)
         time.sleep(0.25)
         if i % 100 == 0:
