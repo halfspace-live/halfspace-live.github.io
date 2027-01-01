@@ -18,27 +18,21 @@ The phone screenshots without frames are in `docs/linkedin/raw/` (3 iPhone, 3 An
 
 Most football apps are built for people who already follow football. I built one for everyone else. ⚽
 
-Meet Halfspace, a free live football app: https://halfspace-live.github.io
+Meet Halfspace: https://halfspace-live.github.io
 
-Open it and it tells you what's going on in one sentence, picks the match worth watching out of hundreds a day, and explains each game in plain words: "Comeback", "Late drama", "Goal fest". Fans still get line-ups, ratings and a minute-by-minute momentum chart.
+It tells you what's happening in one sentence, picks the match worth watching, and explains each game in plain words like "Comeback" or "Goal fest". Fans still get line-ups, ratings and a momentum chart.
 
-The hardest part was the player photos.
-Apps like this feel real because every face matches, and licensed headshots cost money. So I built a computer-vision pipeline that turns free Wikipedia photos into one consistent set: it finds the face, lines up the eyes, removes the background and evens out the colour.
+The hardest part: player photos. Licensed headshots cost money, so I built a computer-vision pipeline that turns free Wikipedia photos into one matching set. When it once approved a player in a face mask, I added a sharpness check and a human-reviewed blocklist. 1,500+ players now, every photographer credited.
 
-At one point it approved a photo of a player wearing a face mask. Automated checks weren't enough, so I added a sharpness test, a reviewed blocklist, and a fallback to other photos of the same player. The set is now 1,500+ players, every photographer credited.
+→ Next.js, React, TypeScript
+→ Python computer vision on GitHub Actions
+→ Live data for 220 competitions, $0 running cost
+→ Every release tested on every page at three screen sizes
 
-What I'd point a hiring team to:
-→ Product: designed for first-time viewers, fans and live streamers
-→ Front end: Next.js, React, TypeScript, Tailwind and Motion, on phone, tablet and desktop
-→ Live data for 220 competitions with no servers and a $0 running cost
-→ Computer vision in Python on GitHub Actions
-→ Quality: every release is blocked unless browser tests pass on every page at three screen sizes
+Built with an AI coding agent as my pair-programmer; the product calls, reviews and testing were mine.
 
-I built it with an AI coding agent as my pair-programmer. I owned the product and design decisions, reviewed everything, and tested on real screens before anything shipped.
-
-The code is open: https://github.com/halfspace-live/halfspace-live.github.io
-
-Feedback very welcome. And if your team builds products like this, I'd love to talk.
+Code: https://github.com/halfspace-live/halfspace-live.github.io
+Feedback welcome, and I'd love to talk to teams building products like this.
 
 #SoftwareEngineering #FrontendDevelopment #React #TypeScript #ComputerVision #Football
 
