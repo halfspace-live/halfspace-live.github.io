@@ -215,7 +215,7 @@ export function HomeView() {
   const followed = useFollowedTeams();
   const [expanded, setExpanded] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
-  const heroRef = useRef<{ id: string; score: number; endedAt?: number } | null>(null);
+  const heroRef = useRef<{ id: string; score: number; endedAt?: number; live?: boolean } | null>(null);
   const [hintDismissed, setHintDismissed] = useState(true);
   useEffect(() => {
     try {
@@ -236,7 +236,8 @@ export function HomeView() {
     if (cur) {
       const best = eligible[0];
       const stillLive = cur.m.state === "in";
-      const recentFt = cur.m.state === "post" && Date.now() - (heroRef.current!.endedAt ?? Date.now()) < 5 * 60_000;
+      const endedAt = heroRef.current!.endedAt ?? (heroRef.current!.live ? Date.now() : undefined);
+      const recentFt = cur.m.state === "post" && endedAt != null && Date.now() - endedAt < 5 * 60_000;
       if ((stillLive && !(best && best.m.id !== cur.m.id && best.s - cur.s >= 15)) || recentFt) {
         return { ...cur, kind: stillLive ? ("live" as const) : ("result" as const) };
       }
@@ -258,7 +259,14 @@ export function HomeView() {
     heroRef.current = {
       id: hero.m.id,
       score: hero.s,
-      endedAt: hero.m.state === "post" ? (prev?.id === hero.m.id ? prev.endedAt ?? Date.now() : Date.now()) : undefined,
+      // Only a match we watched go from live to full time stays up for 5 min.
+      // A result picked because nothing else was on (e.g. while the day's
+      // leagues are still loading) must not stick.
+      endedAt:
+        hero.m.state === "post" && prev?.id === hero.m.id
+          ? prev.endedAt ?? (prev.live ? Date.now() : undefined)
+          : undefined,
+      live: hero.m.state === "in",
     };
   }, [hero]);
 
