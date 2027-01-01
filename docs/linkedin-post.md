@@ -6,13 +6,13 @@ Paste the text between the lines. LinkedIn doesn't render markdown, so it's plai
 
 All are 1080 × 1350 (4:5), the size LinkedIn shows largest in the feed. They're in `docs/linkedin/`.
 
-1. `li-1-hero.png`: iPhone and Android side by side (line-ups with real faces, a player card)
-2. `li-2-lineups.png`: line-ups on the pitch, on Android
-3. `li-3-match.png`: match story, on iPhone
-4. `li-4-player.png`: player card with season stats, on Android
-5. `li-5-home.png`: the Today screen, on iPhone
+1. `li-1-hero.png`: iPhone and Android side by side (line-ups on the pitch, a player card)
+2. `li-2-lineups.png`: line-ups on Android, with a strip of the real player cutouts
+3. `li-3-match.png`: the match story on iPhone (score, scorers, "Goal fest")
+4. `li-4-player.png`: a player card with this season's numbers, on Android
+5. `li-5-home.png`: the Today screen on iPhone ("Nothing live this minute. Next up: …")
 
-The raw phone screenshots (no frame) are in `docs/linkedin/raw/` if you'd rather post those.
+The phone screenshots without frames are in `docs/linkedin/raw/` (3 iPhone, 3 Android) if you'd rather post those, or use one as a standalone image.
 
 ---
 
