@@ -402,13 +402,15 @@ export function MatchCentre({ id }: { id: string }) {
                   <span className="flex min-w-0 items-center gap-3">
                     <span className="inline-flex min-w-0 items-center gap-1.5">
                       <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: colors[0] }} />
-                      <span className="truncate">{d.lineups[0]?.team.short}</span>
+                      <span className="sm:hidden">{d.lineups[0]?.team.abbr}</span>
+                      <span className="hidden truncate sm:inline">{d.lineups[0]?.team.short}</span>
                       <span className="tnum shrink-0 whitespace-nowrap font-normal text-fg-3">{d.lineups[0]?.formation}</span>
                     </span>
                     <span className="shrink-0 text-fg-4">vs</span>
                     <span className="inline-flex min-w-0 items-center gap-1.5">
                       <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: colors[1] }} />
-                      <span className="truncate">{d.lineups[1]?.team.short}</span>
+                      <span className="sm:hidden">{d.lineups[1]?.team.abbr}</span>
+                      <span className="hidden truncate sm:inline">{d.lineups[1]?.team.short}</span>
                       <span className="tnum shrink-0 whitespace-nowrap font-normal text-fg-3">{d.lineups[1]?.formation}</span>
                     </span>
                   </span>
