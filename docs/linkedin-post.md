@@ -6,8 +6,8 @@ Paste the text between the lines. LinkedIn doesn't render markdown, so it's plai
 
 All are 1080 × 1350 (4:5), the size LinkedIn shows largest in the feed. They're in `docs/linkedin/`.
 
-1. `li-1-hero.png`: iPhone and Android side by side (line-ups on the pitch, a player card)
-2. `li-2-lineups.png`: line-ups on Android, with a strip of the real player cutouts
+1. `li-1-hero.png`: iPhone and Android side by side (the full line-up with faces, a player card)
+2. `li-2-lineups.png`: the full line-up on Android, with a strip of player cutouts up close
 3. `li-3-match.png`: the match story on iPhone (score, scorers, "Goal fest")
 4. `li-4-player.png`: a player card with this season's numbers, on Android
 5. `li-5-home.png`: the Today screen on iPhone ("Nothing live this minute. Next up: …")
@@ -23,7 +23,7 @@ It's called Halfspace, it's live, and it's free: https://halfspace-live.github.i
 Most sports apps assume you already follow the game. Halfspace tells you what's happening in plain words ("Comeback", "Late drama", "Goal fest"), points you to the match that matters right now, and still gives fans the depth they want: line-ups, ratings and a minute-by-minute momentum chart.
 
 The hardest part wasn't the UI. It was the player photos.
-Apps like this feel real because every face matches. Licensed studio photos cost money, so I built my own: a nightly computer-vision pipeline takes free-licence photos from Wikipedia, finds the face, lines up the eyes, removes the background and evens out the colour. It also throws away anything that fails a quality check. 1,397 players so far, each one credited to its photographer.
+Apps like this feel real because every face matches. Licensed studio photos cost money, so I built my own: a nightly computer-vision pipeline takes free-licence photos from Wikipedia, finds the face, lines up the eyes, removes the background and evens out the colour. It also throws away anything that fails a quality check, from a blurry face to a hand in the way. Over 1,500 players so far, each one credited to its photographer.
 
 What I worked on, end to end:
 → Product and UX: designed for first-time viewers, fans and streamers
