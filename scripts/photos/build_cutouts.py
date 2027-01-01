@@ -56,6 +56,11 @@ ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer"
 WIKI_API = "https://en.wikipedia.org/w/api.php"
 DEFAULT_LEAGUES = "eng.1,esp.1,ger.1,ita.1,fra.1,por.1,ned.1,usa.1,ksa.1,eng.2"
 MISS_RETRY_DAYS = 21
+# Face detail (Laplacian variance over the face, on the 256px output). Below
+# this, cutouts are soft, smeared or have something in front of the face;
+# calibrated on the first 1,540 cutouts (about the lowest 1.5%).
+MIN_SHARPNESS = 60.0
+BLOCKLIST = Path(__file__).with_name("blocked.txt")
 ALT_TRIES = 3  # other photos from the article to try when the lead image fails
 # File names that are rarely a portrait of the player.
 NOT_PORTRAIT = re.compile(r"logo|crest|badge|emblem|kit|shirt|jersey|stadium|arena|signature|autograph|map|flag|trophy|cup_final|squad|team|line-?up|statue|mural|banner|poster|stamp|card", re.I)
@@ -394,6 +399,8 @@ class Processor:
         img = normalise_colour(warped, m)
         rgba = np.dstack([img, (m * 255).astype(np.uint8)])
         out = Image.fromarray(rgba, "RGBA").resize((S, S), Image.LANCZOS)
+        if face_sharpness(out) < MIN_SHARPNESS:
+            return None, "blurry"
         return out, "ok"
 
 
@@ -452,6 +459,32 @@ def contact_sheet(paths: list[Path], cols=10, cell=72) -> bytes:
 # ---------------------------------------------------------------- main
 
 
+def face_sharpness(im: Image.Image) -> float:
+    """Detail in the face area of a finished cutout (eyes sit at a fixed place)."""
+    import cv2
+
+    a = np.array(im.convert("RGBA"))
+    n = a.shape[0]
+    y0, y1, x0, x1 = int(0.36 * n), int(0.66 * n), int(0.36 * n), int(0.64 * n)
+    g = cv2.cvtColor(a[y0:y1, x0:x1, :3], cv2.COLOR_RGB2GRAY).astype(np.float32)
+    keep = a[y0:y1, x0:x1, 3] > 200
+    if keep.sum() < 50:
+        return 0.0
+    return float(cv2.Laplacian(g, cv2.CV_32F)[keep].var())
+
+
+def load_blocklist() -> set[str]:
+    """Source files a person rejected after review (masks, hands over faces...)."""
+    if not BLOCKLIST.exists():
+        return set()
+    out = set()
+    for line in BLOCKLIST.read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            out.add(line.replace(" ", "_"))
+    return out
+
+
 def fetch_and_process(proc, src: str):
     """Download one image and run it through the processor: (image | None, reason)."""
     try:
@@ -480,6 +513,27 @@ def main():
     index = json.loads((out / "index.json").read_text()) if (out / "index.json").exists() else {}
     state = json.loads((out / "state.json").read_text()) if (out / "state.json").exists() else {"miss": {}}
     now = time.time()
+
+    blocked = load_blocklist()
+    # Re-check existing cutouts: drop blocklisted sources and ones that fail the
+    # sharpness check (added after they were made); those players are retried,
+    # alternates included.
+    dropped = 0
+    for pid, e in list(index.items()):
+        path = out / e["f"]
+        bad = (e.get("file") or "").replace(" ", "_") in blocked
+        if not bad and path.exists():
+            try:
+                bad = face_sharpness(Image.open(path)) < MIN_SHARPNESS
+            except Exception:  # noqa: BLE001
+                bad = True
+        if bad:
+            index.pop(pid)
+            if path.exists():
+                path.unlink()
+            state["miss"].pop(pid, None)
+            dropped += 1
+    log(f"re-check: dropped {dropped} cutouts (blocklist or blurry)")
 
     leagues = [s.strip() for s in args.leagues.split(",") if s.strip()]
     players = roster_players(leagues)
@@ -516,7 +570,9 @@ def main():
             break
         a = attrib.get((f["file"] or "").replace(" ", "_"), {})
         im, why, src_file = None, "", f["file"]
-        if a.get("l") and not FREE_LICENCE.search(a["l"]):
+        if (f["file"] or "").replace(" ", "_") in blocked:
+            why = "blocked"
+        elif a.get("l") and not FREE_LICENCE.search(a["l"]):
             why = "licence"
         else:
             im, why = fetch_and_process(proc, f["src"])
@@ -530,6 +586,8 @@ def main():
             except Exception:  # noqa: BLE001
                 alts = []
             for alt in alts:
+                if alt["file"] in blocked:
+                    continue
                 tried_alt = True
                 time.sleep(0.25)
                 im2, why2 = fetch_and_process(proc, alt["src"])

@@ -183,7 +183,7 @@ Sites like this look convincing because every headshot matches: same framing, sa
 
 ```mermaid
 flowchart LR
-  R[ESPN rosters<br/>10 leagues] --> W[Wikipedia match<br/>footballer + birth year]
+  R[ESPN rosters<br/>10 leagues] --> W[Wikipedia match<br/>footballer + birth year<br/>lead photo, then up to 3 others]
   W --> F[Face + landmarks<br/>reject profiles, groups, tiny faces]
   F --> A[Align<br/>eyes level, same size and height]
   A --> M[Person segmentation<br/>keep only the subject]
@@ -192,8 +192,8 @@ flowchart LR
 ```
 
 - Runs in GitHub Actions (`.github/workflows/player-photos.yml`) every night and on demand. It is incremental: results live in the Actions cache, so each run only handles new players, within a time budget. Misses are retried after three weeks.
-- Quality gates drop anything that would break the set: no face, more than one face, turned or tilted heads, tight crops, and background left beside the head. A photo that doesn't pass falls back to a silhouette rather than an odd-looking image.
-- The Pages build restores the latest cutouts into `public/players/`. In the app, each list of players picks one style: cutouts when at least half have one, otherwise graded photos or silhouettes, so a list is never a mix.
+- Quality gates drop anything that would break the set: no face, more than one face, turned or tilted heads, tight crops, background left beside the head, and soft or smeared faces (a sharpness check on the finished cutout). When the article's lead photo fails, up to three other free-licence photos of the player from the same article are tried. `scripts/photos/blocked.txt` lists source files rejected after a visual review of the contact sheet; existing cutouts are re-checked against both on every run.
+- The Pages build restores the latest cutouts into `public/players/`. In the app, each list of players picks one style: cutouts when at least half have one, otherwise graded photos or silhouettes. In a cutout list, a player without a cutout shows their graded photo, and a silhouette only when there is none.
 - Every image is credited (author, licence, source) on the player page and on `/credits`. Edited CC BY-SA photos are shared under the same licence.
 
 ## Analytics (`src/lib/derive.ts`, pure functions)

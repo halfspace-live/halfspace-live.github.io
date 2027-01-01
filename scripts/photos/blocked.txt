@@ -1,0 +1,12 @@
+# Source images rejected after a visual review of the contact sheet. The
+# pipeline skips these files (and drops cutouts made from them); alternates
+# from the player's article are still tried. One Commons file name per line.
+Andre_Dozzell.jpg                      # distorted, half the face missing
+KyogoFuruhashi.jpg                     # face mask
+Lewie_Coyle_July_2015.jpg              # smeared face
+FlynnDownesIpsBir1.jpg                 # blurry, looking down
+Mason_Melia_St_Pats_2023.jpg           # distorted face
+Richard_O'Donnell_May_2007.jpg         # ball in front of the face
+Pedro_Neto_(cropped)_WWFC_vs_Brighton_&_Hove_Albion_4.3.2022_(1)_(cropped).jpg  # object above the head
+St._Louis_City_vs_Aston_Villa_(Jul_2025)_14_(Emiliano_Martínez).jpg  # cut-off shape over the head
+Bruno_Caicedo,_Vancouver_Whitecaps_FC_v_Colorado_Rapids_2026-04-25_(cropped).jpg  # dark, smeared
