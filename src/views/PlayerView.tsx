@@ -143,16 +143,40 @@ export function PlayerView() {
     if (a?.displayName) document.title = `${a.displayName} · Halfspace`;
   }, [a?.displayName]);
 
-  const seasonRows = useMemo(() => {
+  // Season numbers: ESPN's overview split when it has one; otherwise added up
+  // from the game log, which lists every match this season per competition
+  // (the overview often comes back without statistics).
+  const { seasonRows, derived } = useMemo(() => {
     const st = overview.data?.statistics;
-    if (!st?.splits) return [];
-    const labels: string[] = st.labels ?? [];
-    return (st.splits as any[]).map((s) => {
-      const v: Record<string, string> = {};
-      labels.forEach((l, i) => (v[l] = s.stats?.[i] ?? "0"));
-      return { name: s.displayName as string, slug: s.leagueSlug as string | undefined, v };
-    });
-  }, [overview.data]);
+    if (st?.splits?.length) {
+      const labels: string[] = st.labels ?? [];
+      const rows = (st.splits as any[]).map((s) => {
+        const v: Record<string, string> = {};
+        labels.forEach((l, i) => (v[l] = s.stats?.[i] ?? "0"));
+        return { name: s.displayName as string, slug: s.leagueSlug as string | undefined, v };
+      });
+      return { seasonRows: rows, derived: false };
+    }
+    const g = gamelog.data;
+    const labels: string[] = g?.labels ?? [];
+    const rows: { name: string; slug: string | undefined; v: Record<string, string> }[] = [];
+    for (const stype of g?.seasonTypes ?? []) {
+      for (const c of stype.categories ?? []) {
+        const evs: any[] = c.events ?? [];
+        if (!evs.length) continue;
+        const tot: Record<string, number> = {};
+        for (const e of evs) labels.forEach((l, i) => (tot[l] = (tot[l] ?? 0) + (Number(e.stats?.[i]) || 0)));
+        const name = String(c.displayName ?? stype.displayName ?? "")
+          .replace(/\s*Stats$/i, "")
+          .replace(/^\d{4}(-\d{2,4})?\s+/, "");
+        const v: Record<string, string> = { APP: String(evs.length) };
+        for (const [k, n] of Object.entries(tot)) v[k] = String(n);
+        rows.push({ name, slug: undefined, v });
+      }
+    }
+    return { seasonRows: rows, derived: true };
+  }, [overview.data, gamelog.data]);
+  const firstCol = derived ? "APP" : "STRT";
 
   const games = useMemo(() => {
     const g = gamelog.data;
@@ -178,7 +202,7 @@ export function PlayerView() {
   const team = a.team;
   const color = team?.color ? `#${team.color}` : "#5e6ad2";
   const totals = seasonRows.reduce(
-    (t, r) => ({ g: t.g + Number(r.v.G || 0), a: t.a + Number(r.v.A || 0), s: t.s + Number(r.v.STRT || 0), sh: t.sh + Number(r.v.SHOT || 0) }),
+    (t, r) => ({ g: t.g + Number(r.v.G || 0), a: t.a + Number(r.v.A || 0), s: t.s + Number(r.v[firstCol] || 0), sh: t.sh + Number(r.v.SHOT || 0) }),
     { g: 0, a: 0, s: 0, sh: 0 },
   );
   const facts: [string, React.ReactNode][] = [
@@ -233,7 +257,7 @@ export function PlayerView() {
           {[
             ["Goals", totals.g],
             ["Assists", totals.a],
-            ["Starts", totals.s],
+            [derived ? "Apps" : "Starts", totals.s],
             ["Shots", totals.sh],
           ].map(([k, v]) => (
             <div key={k as string}>
@@ -254,8 +278,8 @@ export function PlayerView() {
                 <thead>
                   <tr className="h-8 text-2xs text-fg-4">
                     <th className="text-left font-medium">Competition</th>
-                    {["STRT", "G", "A", "SHOT", "SOG", "YC", "RC"].map((h) => (
-                      <th key={h} className="w-10 text-center font-medium">{h === "STRT" ? "Starts" : h === "SOG" ? "On tgt" : h}</th>
+                    {[firstCol, "G", "A", "SHOT", "SOG", "YC", "RC"].map((h) => (
+                      <th key={h} className="w-10 text-center font-medium">{h === "STRT" ? "Starts" : h === "APP" ? "Apps" : h === "SOG" ? "On tgt" : h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -268,7 +292,7 @@ export function PlayerView() {
                           <span className="truncate">{r.slug ? compLabel(r.slug) : r.name}</span>
                         </span>
                       </td>
-                      {["STRT", "G", "A", "SHOT", "SOG", "YC", "RC"].map((h) => (
+                      {[firstCol, "G", "A", "SHOT", "SOG", "YC", "RC"].map((h) => (
                         <td key={h} className={clsx("tnum text-center", h === "G" ? "font-semibold" : "text-fg-2")}>
                           {r.v[h] ?? "0"}
                         </td>

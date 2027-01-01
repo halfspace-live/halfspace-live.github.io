@@ -3,8 +3,15 @@ import { fileUrl } from "@/lib/photos";
 import { commonsUrl, type Cutout } from "@/lib/cutouts";
 
 /** Attribution for Wikimedia photos (free licences require credit). */
-export function PhotoCredit({ photo, cutout }: { photo?: Photo | null; cutout?: Cutout | null }) {
+export function PhotoCredit({ photo, cutout, compact }: { photo?: Photo | null; cutout?: Cutout | null; compact?: boolean }) {
   const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+  if (compact) {
+    return (
+      <a href={`${BASE}/credits/`} className="underline-offset-2 hover:text-fg-3 hover:underline">
+        Photo credits
+      </a>
+    );
+  }
   if (cutout) {
     return (
       <span>

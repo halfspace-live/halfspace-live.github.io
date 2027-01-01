@@ -399,17 +399,21 @@ export function MatchCentre({ id }: { id: string }) {
             <div className="space-y-4">
               <Panel
                 title={
-                  <span className="flex items-center gap-3">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full" style={{ background: colors[0] }} /> {d.lineups[0]?.team.short} {d.lineups[0]?.formation}
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: colors[0] }} />
+                      <span className="truncate">{d.lineups[0]?.team.short}</span>
+                      <span className="tnum shrink-0 whitespace-nowrap font-normal text-fg-3">{d.lineups[0]?.formation}</span>
                     </span>
-                    <span className="text-fg-4">vs</span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full" style={{ background: colors[1] }} /> {d.lineups[1]?.team.short} {d.lineups[1]?.formation}
+                    <span className="shrink-0 text-fg-4">vs</span>
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: colors[1] }} />
+                      <span className="truncate">{d.lineups[1]?.team.short}</span>
+                      <span className="tnum shrink-0 whitespace-nowrap font-normal text-fg-3">{d.lineups[1]?.formation}</span>
                     </span>
                   </span>
                 }
-                subtitle={<>Tap a player for stats and the rating breakdown · <PhotoCredit /></>}
+                subtitle={<>Tap a player for stats and ratings · <PhotoCredit compact /></>}
               >
                 <Pitch lineups={d.lineups} colors={colors} onSelect={setSelected} selectedId={selected?.id} />
               </Panel>
