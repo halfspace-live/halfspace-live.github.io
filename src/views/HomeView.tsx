@@ -8,7 +8,7 @@ import clsx from "clsx";
 import { useBrowserTz } from "@/lib/clientData";
 import { addDays, isDayKey } from "@/lib/data/time";
 import { localDayOf, useDayMatches, useGoalFlashes } from "@/lib/espn/useDay";
-import { rankMatches } from "@/lib/espn/importance";
+import { pickNextUp, rankMatches } from "@/lib/espn/importance";
 import { compBySlug, compLabel, isRedundantNote } from "@/lib/espn/competitions";
 import type { MatchCard } from "@/lib/espn/normalize";
 import { useFollowedTeams } from "@/lib/follow";
@@ -243,7 +243,8 @@ export function HomeView() {
     }
     if (eligible[0]) return { ...eligible[0], kind: "live" as const };
     const isPast = !!(day && today && day < today);
-    const next = isPast ? undefined : ranked.find((x) => x.m.state === "pre" && Date.parse(x.m.date) > Date.now() - 10 * 60_000 && (!isToday || Date.parse(x.m.date) - Date.now() < 6 * 3600_000));
+    const nextM = isPast ? undefined : isToday ? pickNextUp(ranked.map((x) => x.m)) : ranked.find((x) => x.m.state === "pre")?.m;
+    const next = nextM && byId.get(nextM.id);
     if (next) return { ...next, kind: "next" as const };
     const result = ranked.find((x) => x.m.state === "post");
     if (result) return { ...result, kind: "result" as const };
@@ -289,7 +290,10 @@ export function HomeView() {
     .filter((x, i) => i < 12 || followed.ids.has(x.m.home.id) || followed.ids.has(x.m.away.id))
     .map((x) => x.m);
   const goalCount = matches.reduce((t, m) => t + (m.state === "pre" ? 0 : (m.home.score ?? 0) + (m.away.score ?? 0)), 0);
-  const nextUp = ranked.find((x) => x.m.state === "pre");
+  // Same pick as the card; a bigger match later in the day gets a mention too.
+  const nextUpM = pickNextUp(ranked.map((x) => x.m));
+  const laterBig = ranked.find((x) => x.m.state === "pre" && nextUpM && x.m.id !== nextUpM.id && Date.parse(x.m.date) > Date.parse(nextUpM.date))?.m;
+  const showLater = !!(laterBig && nextUpM && ranked.findIndex((x) => x.m.id === laterBig.id) < ranked.findIndex((x) => x.m.id === nextUpM.id));
   const vsLine = (m: MatchCard) => `${m.home.short} v ${m.away.short}`;
   // One plain sentence for someone who has never opened a football app.
   const sentence = !matches.length ? null : live.length ? (
@@ -303,10 +307,16 @@ export function HomeView() {
         </>
       )}
     </>
-  ) : nextUp && isToday ? (
+  ) : nextUpM && isToday ? (
     <>
-      Nothing live this minute. <span className="font-medium text-fg">Next up: {vsLine(nextUp.m)}</span> at{" "}
-      <LocalTime iso={nextUp.m.date} opts={{ hour: "2-digit", minute: "2-digit", hour12: false }} />.
+      Nothing live this minute. <span className="font-medium text-fg">Next up: {vsLine(nextUpM)}</span> at{" "}
+      <LocalTime iso={nextUpM.date} opts={{ hour: "2-digit", minute: "2-digit", hour12: false }} />.
+      {showLater && laterBig && (
+        <>
+          {" "}
+          Later: {vsLine(laterBig)} at <LocalTime iso={laterBig.date} opts={{ hour: "2-digit", minute: "2-digit", hour12: false }} />.
+        </>
+      )}
     </>
   ) : (
     <>

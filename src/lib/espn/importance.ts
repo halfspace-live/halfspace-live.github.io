@@ -86,3 +86,14 @@ export function rankMatches(ms: MatchCard[], followed: Set<string>, now = Date.n
         a.m.id.localeCompare(b.m.id),
     );
 }
+
+/**
+ * The match to call "next up", shared by the home card, its sentence and the
+ * top bar so they always agree: the most important match kicking off within
+ * the next 6 hours; failing that, the most important one still to come.
+ * `ranked` must already be sorted by importance.
+ */
+export function pickNextUp<T extends { state: string; date: string }>(ranked: T[], now = Date.now(), soonMs = 6 * 3600_000): T | undefined {
+  const upcoming = ranked.filter((m) => m.state === "pre" && Date.parse(m.date) > now - 10 * 60_000);
+  return upcoming.find((m) => Date.parse(m.date) - now < soonMs) ?? upcoming[0];
+}

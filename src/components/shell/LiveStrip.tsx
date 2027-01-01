@@ -9,7 +9,7 @@ import clsx from "clsx";
 import { CircleCheck, Clock3, Radio } from "lucide-react";
 import { useBrowserTz } from "@/lib/clientData";
 import { localDayOf, useDayMatches } from "@/lib/espn/useDay";
-import { rankMatches } from "@/lib/espn/importance";
+import { pickNextUp, rankMatches } from "@/lib/espn/importance";
 import type { MatchCard } from "@/lib/espn/normalize";
 import { useFollowedTeams } from "@/lib/follow";
 import { espnMatchHref } from "@/components/live/LiveMatchRow";
@@ -60,7 +60,7 @@ export function LiveStrip() {
   const reduce = useReducedMotion();
   const ranked = useMemo(() => rankMatches(matches, followed.ids).map((r) => r.m), [matches, followed.ids]);
   const live = ranked.filter((m) => m.state === "in").slice(0, 10);
-  const next = ranked.find((m) => m.state === "pre" && Date.parse(m.date) > now - 10 * 60_000);
+  const next = pickNextUp(ranked, now);
 
   if (!tz || !matches.length) return <div className="flex-1" />;
 
