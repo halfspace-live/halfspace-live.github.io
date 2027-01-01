@@ -16,25 +16,29 @@ The phone screenshots without frames are in `docs/linkedin/raw/` (3 iPhone, 3 An
 
 ---
 
-I built a live football app that someone who has never watched a match can understand in five seconds. ⚽
+Most football apps are built for people who already follow football. I built one for everyone else. ⚽
 
-It's called Halfspace, it's live, and it's free: https://halfspace-live.github.io
+Meet Halfspace, a free live football app: https://halfspace-live.github.io
 
-Most sports apps assume you already follow the game. Halfspace tells you what's happening in plain words ("Comeback", "Late drama", "Goal fest"), points you to the match that matters right now, and still gives fans the depth they want: line-ups, ratings and a minute-by-minute momentum chart.
+Open it and it tells you what's going on in one sentence, picks the match worth watching out of hundreds a day, and explains each game in plain words: "Comeback", "Late drama", "Goal fest". Fans still get line-ups, ratings and a minute-by-minute momentum chart.
 
-The hardest part wasn't the UI. It was the player photos.
-Apps like this feel real because every face matches. Licensed studio photos cost money, so I built my own: a nightly computer-vision pipeline takes free-licence photos from Wikipedia, finds the face, lines up the eyes, removes the background and evens out the colour. It also throws away anything that fails a quality check, from a blurry face to a hand in the way. Over 1,500 players so far, each one credited to its photographer.
+The hardest part was the player photos.
+Apps like this feel real because every face matches, and licensed headshots cost money. So I built a computer-vision pipeline that turns free Wikipedia photos into one consistent set: it finds the face, lines up the eyes, removes the background and evens out the colour.
 
-What I worked on, end to end:
-→ Product and UX: designed for first-time viewers, fans and streamers
-→ Frontend: Next.js, React, TypeScript, Tailwind and Motion, working the same on phone, tablet and desktop
-→ Real-time data for 220+ competitions, with no backend and no hosting bill
-→ Computer vision in Python (face landmarks, person segmentation) running on GitHub Actions
-→ Quality: every release runs automated browser tests across every page on three screen sizes before it goes live
+At one point it approved a photo of a player wearing a face mask. Automated checks weren't enough, so I added a sharpness test, a reviewed blocklist, and a fallback to other photos of the same player. The set is now 1,500+ players, every photographer credited.
 
-Code is open if you'd like to look under the hood: https://github.com/halfspace-live/halfspace-live.github.io
+What I'd point a hiring team to:
+→ Product: designed for first-time viewers, fans and live streamers
+→ Front end: Next.js, React, TypeScript, Tailwind and Motion, on phone, tablet and desktop
+→ Live data for 220 competitions with no servers and a $0 running cost
+→ Computer vision in Python on GitHub Actions
+→ Quality: every release is blocked unless browser tests pass on every page at three screen sizes
 
-I'd love your feedback, and if your team builds products like this, I'd be glad to talk.
+I built it with an AI coding agent as my pair-programmer. I owned the product and design decisions, reviewed everything, and tested on real screens before anything shipped.
+
+The code is open: https://github.com/halfspace-live/halfspace-live.github.io
+
+Feedback very welcome. And if your team builds products like this, I'd love to talk.
 
 #SoftwareEngineering #FrontendDevelopment #React #TypeScript #ComputerVision #Football
 
@@ -42,6 +46,7 @@ I'd love your feedback, and if your team builds products like this, I'd be glad 
 
 ## Notes
 
+- **Prep notes:** likely questions, the FotMob comparison, challenges and learnings are in the "Halfspace: LinkedIn and interview prep notes" doc.
 - **Hashtags:** six, each for a reason. Two broad ones that recruiters search (#SoftwareEngineering, #FrontendDevelopment), two for the core stack (#React, #TypeScript), #ComputerVision for the photo pipeline, and #Football for reach beyond tech. If you're job hunting, you can add #OpenToWork, or turn on the "Open to work" setting on your profile instead.
 - **Links:** some people put links in the first comment, believing it helps reach. Both work. If you do, change the second line to "Link in the first comment 👇" and post both links there.
 - **Feature it:** add your GitHub and the live site to your LinkedIn Featured section so recruiters find it from your profile after the post scrolls away.
